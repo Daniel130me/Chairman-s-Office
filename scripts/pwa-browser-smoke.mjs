@@ -21,6 +21,8 @@ try{
   if(path==='/api/state'){stateRequests++;if(failBoot){status=503;payload={error:'Test connection unavailable'};}else payload={user,state};}
   else if(path==='/api/investigations'&&route.request().method()==='POST'){investigationRequests++;const body=route.request().postDataJSON();assert.equal(body.title,'Fixture investigation');assert.equal(body.allegation,'Evidence needs review.');if(failInvestigation){status=409;payload={error:'Fixture validation error'};}else payload={case:{id:'fixture-case'}};}
   else if(path==='/api/invites/pending')payload={invites:[]};
+  else if(path==='/api/autonomy/usage')payload={policy:{dailyAttemptLimit:0,paused:false},usage:[]};
+  else if(path==='/api/autonomy/policy'&&route.request().method()==='POST'){const body=route.request().postDataJSON();assert.equal(body.dailyAttemptLimit,25);assert.equal(body.paused,false);payload={policy:body};}
   else if(path==='/api/providers')payload={providers:[]};
   else if(path==='/api/push/status')payload={devices:0,configured:false};
   else if(path==='/api/engine/status')payload={health:'healthy',engine:{revision:22,expectedRevision:22,active:true,lastTickAt:null},world:{lastCheckedAt:null},external:{signalsAt:null,newsAt:null},stages:[]};
@@ -57,6 +59,15 @@ try{
  await page.getByText('App & connection',{exact:true}).waitFor().catch(async()=>{const details=await page.evaluate(()=>({online:navigator.onLine,controlled:!!navigator.serviceWorker.controller,url:location.href,ready:document.readyState}));throw new Error('Settings deep link did not restore after reconnect. '+JSON.stringify(details)+' Response: '+(settingsResponse?.status()??'none')+' Server: '+serverOutput+' Diagnostics: '+JSON.stringify(diagnostics)+' Body: '+(await page.locator('body').innerText()).slice(0,1000));});
  assert.equal(diagnostics.pageErrors.length,0,'Settings and PWA must not throw runtime errors: '+JSON.stringify(diagnostics.pageErrors));
  await page.getByText('Private records are not saved to persistent browser storage.',{exact:false}).waitFor();
+ const autonomy=page.locator('form.form-card').filter({hasText:'Autonomous AI controls'});
+ await autonomy.getByLabel('Daily provider attempt limit (0 = unlimited)').fill('25');
+ await autonomy.getByRole('button',{name:'Save autonomy policy'}).click();
+ await page.getByText('Autonomous AI policy saved.',{exact:true}).waitFor();
+ await page.goto(base+'/?app=employees',{waitUntil:'domcontentloaded'});
+ await page.getByText('Performance & reputation',{exact:true}).waitFor();
+ await page.getByText('Record an evidence-based assessment',{exact:true}).waitFor();
+ await page.goto(base+'/?app=approvals',{waitUntil:'domcontentloaded'});
+ await page.getByText('Independent character decisions',{exact:true}).waitFor();
  await page.goto(base+'/?app=documents',{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:/Formatting fixture/}).click();
  const report=page.locator('.document-rich-text');
