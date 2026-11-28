@@ -44,9 +44,9 @@ test('Phase 4 living world: simulated 72 hours, independent recipients, calls, r
   // Advance a controlled scheduler clock over 72 hours; no UI or real providers
   // are needed. The database still enforces idempotency and isolation.
   const goal=uid();await sql("INSERT INTO character_goals(id,user_id,world_id,contact_id,goal_type,title,description,rationale,source_key) VALUES($1,$2,$3,$4,'business','Review supplier','Monitor terms','Recorded objective',$5)",[goal,u,w,b,'fixture:'+goal]);
-  const first=new Date(Date.now()-72*3600000);
+  const first=new Date(Date.now()+3600000);
   for(let day=0;day<3;day++){
-   const now=new Date(first.getTime()+day*86400000+3600000);
+   const now=new Date(first.getTime()+day*86400000);
    const r=await enqueueScheduledAgency(u,{now});assert.ok(r);assert.equal(r.contact_id,b);
    const outcome=await processAgencyJob(u,r.id,async()=>({choice:'inaction',actionType:'none',title:'Wait for evidence',reason:'No new actionable information',uncertainty:'',evidenceIds:[r.source_id],payload:{}}));
    assert.equal(outcome.status,'decided');
