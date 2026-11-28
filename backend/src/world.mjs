@@ -128,7 +128,7 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
   else if(callAction){
     reply=callAction.reply;
   }else{
-    const proposed=await classifyBusinessAction(user,c,body,'message:'+outgoingId).catch(error=>{console.warn('Business action classification deferred',error.name||'error');return null;});
+    const proposed=await classifyBusinessAction(user,c,body,'message:'+outgoingId).catch(error=>{console.warn('Business action classification unavailable',error.name||'error');return {clarification:'Your message is saved, but I could not verify the business instruction. No action has been confirmed. Please retry the instruction.'};});
     if(proposed?.clarification)reply=proposed.clarification;
     else reply=await ask(
       (await characterPrompt(user,c,history,w))+(channel==='email'?' You are replying to a business email. Write a concise, professional email response with a greeting and sign-off. Do not invent email addresses.':'')+' Previous calls: '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500),
