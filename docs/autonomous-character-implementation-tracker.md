@@ -1,6 +1,6 @@
 # Autonomous Character System — Implementation Tracker
 
-Scope: four phases. Phase 2 was explicitly authorized while Phase 1 live-preview and live-model verification remained open. Phases 1–3 are included in the isolated Phase 3 branch. Production changes require a reviewed release; this branch is isolated from main.
+Scope: four phases. Phase 2 was explicitly authorized while Phase 1 live-preview and live-model verification remained open. Phases 1–4 are included in the isolated Phase 4 branch. Production changes require a reviewed release; this branch is isolated from main.
 
 Status convention: [x] implementation committed; [ ] outstanding or verification not yet confirmed. A committed task does not imply a passed acceptance test.
 
@@ -78,10 +78,30 @@ Design constraints: the world engine automatically records actual outcomes and d
 
 Review: [Phase 1–3 draft PR #8](https://github.com/Daniel130me/Chairman-s-Office/pull/8).
 
-## Phase 4 — Autonomous Living World, PWA Integration and Production Readiness
-- [ ] Bounded autonomous scheduling, recovery, activity prioritization and cross-character coordination.
-- [ ] External stakeholder and internal workforce integration, contextual real-world intelligence.
-- [ ] Consistent phone, messages, calls, calendar, documents, notifications and timeline.
-- [ ] Chairman oversight, authority management, character profiles and performance interfaces.
-- [ ] Full scenario, security, tenancy, concurrency, 72-hour absence, cost, PWA and regression testing.
-- [ ] Preview verification, migration and rollback review, then approved production release.
+## Phase 4 — Autonomous Living World, PWA Integration and Production Readiness (implementation and isolated CI verified; live release blocked)
+
+- [x] Bounded autonomous scheduling, priority and age ordering, fair goal review, stale job recovery, worker revision handover and cross-character decision chains.
+- [x] Internal and external stakeholder coordination with recipient-owned decisions, private context separation, shared transmitted messages and bounded follow-ups.
+- [x] Contextual external intelligence refresh before decisions; explicit uncertainty and existing business authority boundaries.
+- [x] Independent colleague call turns, decline, durable call follow-up/report/calendar recovery, and delayed call outcome attribution.
+- [x] Shared business-instruction classification for text and transcribed voice notes; live voice proposals enter the decision queue and still require explicit Chairman approval, including independent coapproval where applicable.
+- [x] Activity history of decisions and consequences, notification events, and Chairman oversight in Approvals, Employees, Contacts and Settings.
+- [x] Actual autonomous text-model dispatch accounting, per-account optional daily attempt limits and pause, concurrent reservation safety, provider fallback accounting, and no default imposed cap.
+- [x] Isolated scenario, security/tenancy, concurrency, recovery, accounting, simulated 72-hour scheduler, PWA and regression verification.
+- [x] Document isolated preview migration, backup/restore, live acceptance and rollback procedures in the [release runbook](character-agency-release-runbook.md).
+- [ ] Verify a live Vercel preview connected to an independently confirmed non-production database.
+- [ ] Verify real model behavior, live Vapi, actual installed-device notifications and an elapsed 72-hour unattended preview run; compare provider billing to recorded usage.
+- [ ] Obtain release approval, verify production backup, apply additive migrations and deploy; verify production handover and rollback readiness.
+
+### Phase 4 verification
+
+Final runtime commit: `6db90de2c86a292ec973dd5b0d3c34498c1a4df2`.
+- [x] [Unit and regression tests](https://github.com/Daniel130me/Chairman-s-Office/actions/runs/46177620767).
+- [x] [Next.js checks and production build](https://github.com/Daniel130me/Chairman-s-Office/actions/runs/46177620725).
+- [x] [Full PostgreSQL and PWA workflow](https://github.com/Daniel130me/Chairman-s-Office/actions/runs/46177620710): all previous phase integration suites, fresh/repeated migration, independent recipients, call completion and recovery without duplicate reports, causal outcomes, voice proposal authority, four controlled scheduler ticks spanning 72 simulated hours, concurrent usage reservations, intercepted provider-adapter dispatch, tenant isolation, invariants, backup/restore, build and Chromium smoke passed.
+- [ ] Live acceptance: deterministic model fixtures and intercepted provider HTTP requests are not live-model verification; four simulated-clock ticks are not an actual continuous three-day run.
+- [ ] Deployment: the Vercel build-rate limit remains unresolved. The Phase 4 branch has no preview deployment in the Vercel project. The latest production deployment remains READY on main, commit `55ecf2e38c9b9f6f1e525ad1e4632872b3339c59`, deployment `dpl_BywSECSoHpudw8NNzRD9aDt7xE35`. No production migration, merge, promotion or billing change was performed.
+
+Design decisions: at most three recipient follow-ups per coordination chain; scheduled queue limit 24; independent colleague calls ordinarily have two turns, capped at four. These bounds prevent runaway communication and workloads. Usage counts actual text-model provider dispatch attempts and input/output characters, not billed tokens or money; direct user-initiated interactions and voice service costs are excluded. Daily attempt limit 0 means unlimited. All actions remain fictional and constrained by recorded authority. The release runbook specifies tests that require a functioning live environment.
+
+Review: [Combined Phases 1–4 draft PR #9](https://github.com/Daniel130me/Chairman-s-Office/pull/9).
