@@ -62,3 +62,13 @@ test('concrete offers survive; only generic filler closers are removed',()=>{
   assert.equal(humanizeCharacterText('She agreed. Let me know if you want me to call her.',{}),'She agreed. Let me know if you want me to call her.');
   assert.equal(humanizeCharacterText('She agreed. Let me know if you need anything else.',{}),'She agreed.');
 });
+
+import {readFileSync} from 'node:fs';
+test('character agenda loads goals before queries that depend on them (regression: ReferenceError each tick)',()=>{
+  const src=readFileSync(new URL('../lib/character-intelligence.mjs',import.meta.url),'utf8');
+  const fn=src.slice(src.indexOf('export async function processCharacterAgenda'));
+  const goalsDeclared=fn.indexOf('const goals=await sql(');
+  assert.ok(goalsDeclared>0,'goals must be awaited on their own');
+  assert.ok(fn.indexOf('goals.map(g=>g.id)')>goalsDeclared);
+  assert.doesNotMatch(fn.slice(0,fn.indexOf('const activeGoals')),/const \[goals,/);
+});
