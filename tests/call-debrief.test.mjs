@@ -21,12 +21,13 @@ test('does not treat a spoken request for information as a delivery instruction'
 });
 test('formats a debrief from the saved call summary without inventing new decisions',()=>{
  const body=formatCallDebrief({contactName:'Amara Okafor',summary:'Decisions: None recorded. Outstanding matters: None identified.'});
- assert.match(body,/Amara Okafor — Call debrief/);
+ assert.match(body,/^As promised, my notes from our call/);
  assert.match(body,/Decisions: None recorded/);
- assert.match(body,/saved to your Chairman’s Office Messages app/);
+ // Reads like a person: no banner, no signature, no app delivery receipt.
+ assert.doesNotMatch(body,/Call debrief|Messages app|Chairman’s Office|Amara Okafor/);
 });
 test('uses the recorded exchange when no call summary exists',()=>{
  const body=formatCallDebrief({contactName:'Amara Okafor',transcript:[{role:'user',text:'Send the summary.'}]});
- assert.match(body,/Recorded exchange/);
+ assert.match(body,/what was said on the call/);
  assert.match(body,/Chairman: Send the summary/);
 });

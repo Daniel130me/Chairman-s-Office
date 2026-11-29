@@ -18,9 +18,10 @@ test('keeps a correctly addressed first-person voicemail',()=>{
  assert.deepEqual(parseFollowup({leaveMessage:true,mode:'voicemail',body:'Chairman Oluwagbenga, I was calling to review the priorities.'},{callerName:'Daniella'}),{leaveMessage:true,body:'Chairman Oluwagbenga, I was calling to review the priorities.',mode:'voicemail'});
 });
 test('fallback voicemail preserves caller and recipient roles',()=>{
- assert.equal(fallbackFollowup({recipientName:'Oluwagbenga',recipientTitle:'Chairman',reason:'Daniella would like to review your priorities and outstanding decisions.'}).body,'Chairman Oluwagbenga, I was calling to review your priorities and outstanding decisions. Please let me know when you are available.');
- assert.equal(fallbackFollowup({recipientName:'Oluwagbenga',recipientTitle:'Chairman',reason:'Daniel Mercer needs your direction on Strategic acquisition opportunity.'}).body,'Chairman Oluwagbenga, I was calling to get your direction on Strategic acquisition opportunity. Please let me know when you are available.');
- assert.match(fallbackFollowup({recipientName:'Oluwagbenga',recipientTitle:'Chairman',callDirection:'outgoing'}).body,/I saw your call but could not answer/);
+ assert.equal(fallbackFollowup({recipientName:'Oluwagbenga',recipientTitle:'Chairman',reason:'Daniella would like to review your priorities and outstanding decisions.'}).body,'Hi, sorry I missed you. I was calling to review your priorities and outstanding decisions. Call me back when you get a chance.');
+ assert.equal(fallbackFollowup({recipientName:'Oluwagbenga',recipientTitle:'Chairman',reason:'Daniel Mercer needs your direction on Strategic acquisition opportunity.'}).body,'Hi, sorry I missed you. I was calling to get your direction on Strategic acquisition opportunity. Call me back when you get a chance.');
+ assert.equal(fallbackFollowup({recipientName:'Oluwagbenga',reason:'Daniella would like to review the plan.',callerName:'Dr. Daniella Obi'}).body,'Hi, it’s Daniella. I was calling to review the plan. Call me back when you get a chance.');
+ assert.match(fallbackFollowup({recipientName:'Oluwagbenga',recipientTitle:'Chairman',callDirection:'outgoing'}).body,/Sorry I missed your call/);
 });
 
 test('both missed and declined outgoing calls may receive a follow-up message',()=>{assert.deepEqual(outgoingFollowupStatuses,['missed','declined']);});

@@ -4,17 +4,18 @@ import {describeSchedule,normalizeChairmanMessage,deterministicMessageKey} from 
 const contact={name:'Amara Okafor',title:'Chief of Staff'};
 test('an assistant callback is described as a call from me',()=>{
  const text=describeSchedule({contact,delaySeconds:0},{selfCallback:true});
- assert.match(text,/incoming call from me has been placed/i);
+ assert.match(text,/call from me is ringing the Chairman now/i);
  assert.doesNotMatch(text,/Amara Okafor/);
- assert.match(text,/Please end the current call/i);
+ assert.match(text,/hang up this call to take it/i);
+ assert.match(text,/Do not mention apps/i);
 });
 test('a delegated call names the executive who will call',()=>{
  const text=describeSchedule({contact:{name:'David Okoro',title:'Group CFO'},delaySeconds:0});
- assert.match(text,/incoming call from David Okoro \(Group CFO\)/i);
+ assert.match(text,/call from David Okoro \(Group CFO\) is ringing/i);
 });
 test('delayed callbacks distinguish self from delegated executives',()=>{
- assert.match(describeSchedule({contact,delaySeconds:30},{selfCallback:true}),/my callback for 30 seconds/i);
- assert.match(describeSchedule({contact,delaySeconds:30}),/callback from Amara Okafor/i);
+ assert.match(describeSchedule({contact,delaySeconds:30},{selfCallback:true}),/your callback to the Chairman is set for 30 seconds/i);
+ assert.match(describeSchedule({contact,delaySeconds:30}),/Amara Okafor \(Chief of Staff\) will call the Chairman in 30 seconds/i);
 });
 test('Chairman messages are trimmed, bounded and reject unfinished placeholders',()=>{
  assert.equal(normalizeChairmanMessage('  Debrief\n\nPlease review.  '),'Debrief\n\nPlease review.');

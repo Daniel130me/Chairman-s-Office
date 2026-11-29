@@ -10,7 +10,8 @@ test('typed typo creates an immediate in-app callback only after scheduling succ
   schedule:async options=>{calls.push(options);return {contact:{name:'Amara',title:'Chief of Staff'},delaySeconds:0};}
  });
  assert.equal(result.scheduled,true);
- assert.match(result.reply,/Amara/);
+ assert.equal(result.reply,'Calling you now.');
+ assert.doesNotMatch(result.reply,/Chairman’s Office|incoming call|app/i);
  assert.equal(calls[0].recipient,null);
  assert.equal(calls[0].delaySeconds,0);
  assert.equal(calls[0].actionKey,'message:1');
@@ -25,7 +26,7 @@ test('transcribed voice-note callback uses the same action path',async()=>{
  });
  assert.equal(result.scheduled,true);
  assert.equal(calls[0].actionKey,'voice-note:1');
- assert.match(result.reply,/incoming call/i);
+ assert.match(result.reply,/calling you now/i);
 });
 
 test('a failed scheduling attempt never returns a success promise',async()=>{
