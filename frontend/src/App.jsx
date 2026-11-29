@@ -212,7 +212,7 @@ async function startVapi(data,c){
       },
       server:{url:window.location.origin+'/api/vapi/tools'},
       parameters:[{key:'action_token',value:'{{ actionToken }}'}],
-      messages:[{type:'request-start',content:'Sure, one sec.',blocking:false}]
+      messages:[{type:'request-start',content:'Sure, one sec.'}]
     };
     const sendMessageTool={
       type:'function',async:false,
@@ -226,9 +226,9 @@ async function startVapi(data,c){
       server:{url:window.location.origin+'/api/vapi/tools'},
       parameters:[{key:'action_token',value:'{{ actionToken }}'}],
       messages:[
-        {type:'request-start',content:'Okay, sending that over to you now.',blocking:false},
-        {type:'request-complete',content:'Done, you should have it.',blocking:false},
-        {type:'request-failed',content:'Hmm, that didn’t go through. It hasn’t been sent.',blocking:false}
+        {type:'request-start',content:'Okay, sending that over to you now.'},
+        {type:'request-complete',content:'Done, you should have it.'},
+        {type:'request-failed',content:'Hmm, that didn’t go through. It hasn’t been sent.'}
       ]
     };
     const colleagueCallTool={
@@ -245,9 +245,9 @@ async function startVapi(data,c){
       server:{url:window.location.origin+'/api/vapi/tools'},
       parameters:[{key:'action_token',value:'{{ actionToken }}'}],
       messages:[
-        {type:'request-start',content:'Okay, let me set that up.',blocking:false},
-        {type:'request-complete',content:'Right, I’ll give them a call.',blocking:false},
-        {type:'request-failed',content:'I couldn’t set that call up, so it hasn’t happened.',blocking:false}
+        {type:'request-start',content:'Okay, let me set that up.'},
+        {type:'request-complete',content:'Right, I’ll give them a call.'},
+        {type:'request-failed',content:'I couldn’t set that call up, so it hasn’t happened.'}
       ]
     };
     const overrides={
@@ -274,7 +274,7 @@ async function startVapi(data,c){
         },
         server:{url:window.location.origin+'/api/vapi/tools'},
         parameters:[{key:'action_token',value:'{{ actionToken }}'}],
-        messages:[{type:'request-start',content:'Okay, I’ll put that forward for your sign-off.',blocking:false}]
+        messages:[{type:'request-start',content:'Okay, I’ll put that forward for your sign-off.'}]
       }]}:{})
     };
     // Do not label the call connected until the SDK confirms the live session.
