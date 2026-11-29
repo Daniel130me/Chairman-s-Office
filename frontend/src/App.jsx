@@ -221,8 +221,6 @@ async function startVapi(data,c){
           body:{type:'string',minLength:1,maxLength:3500,description:'The complete, polished message to save in the Chairman’s Office Messages app. Include only verified facts and clearly label any open questions or pending decisions.'}
         },required:['body'],additionalProperties:false}
       },
-      strict:true,
-      maxTokens:700,
       server:{url:window.location.origin+'/api/vapi/tools'},
       parameters:[{key:'action_token',value:'{{ actionToken }}'}],
       messages:[
