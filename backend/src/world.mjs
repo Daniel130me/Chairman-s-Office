@@ -40,6 +40,7 @@ import {handleDelegatedColleagueCall} from '../../lib/character-delegation.mjs';
 import {handleChiefOfStaffCalendarRequest,recordMeetingProposalFromMessage,syncMeetingProposals,meetingProposalSnapshot} from '../../lib/calendar-actions.mjs';
 import {humanizeCharacterText,HUMAN_VOICE_RULES} from '../../lib/human-voice.mjs';
 import {groundingContext} from '../../lib/desk-context.mjs';
+import {buildVoicePrompt} from '../../lib/voice-prompt.mjs';
 const internal=[['Amara Okafor','Chief of Staff','Measured, perceptive and fiercely discreet','Protect the Chairman’s time and long-term reputation'],['Daniel Mercer','Group CFO','Precise, skeptical and analytically rigorous','Preserve liquidity and challenge weak forecasts'],['Nadia Mensah','Chief Operating Officer','Pragmatic, decisive and direct','Keep subsidiaries performing and execution realistic'],['Julian Hart','General Counsel','Calm, exacting and cautious','Prevent reputational and contractual exposure'],['Sophia Vale','Group Strategy Director','Creative, ambitious and competitive','Pursue defensible expansion opportunities'],['Marcus Reid','Board Chair','Independent and challenging','Ensure accountability and shareholder discipline'],['Grace Okafor','Group Human Resources Director','Empathetic, observant and firm','Build a capable workforce and protect fair employment practices'],['Maya Okoye','Chief Security Officer','Alert, disciplined and discreet','Protect people, information and company assets'],['Rafael Chen','Internal Audit Director','Methodical, independent and evidence-led','Identify control weaknesses and investigate irregularities'],['Tunde Adebayo','Chief Commercial Officer','Persuasive, commercially minded and competitive','Grow customer relationships and improve deal quality']];
 const external=[['Aisha Rahman','Managing Partner','Meridian Capital','investor','Sharp and guarded','Earn favorable terms and obtain influence'],['Victor Sloane','CEO','Sloane Meridian Group','rival','Assertive and calculating','Outcompete the Chairman in key sectors'],['Elena Moretti','Founder','Moretti Ventures','friend','Warm but candid','Find joint ventures without sacrificing independence'],['Kwame Bediako','Regional Director','Atlas Infrastructure','partner','Dependable and cautious','Win strategic delivery contracts'],['Isabelle Laurent','Market Analyst','Independent Advisory','adviser','Thoughtful and sometimes contrarian','Help the Chairman see hidden risks'],['Farah Nasser','Managing Director','Sterling Procurement','vendor','Persuasive and opportunistic','Win competitive bids with profitable terms'],['David Okoro','Chief Executive','Northstar Consumer Group','client','Direct and commercially demanding','Secure reliable supply and favorable service levels'],['Priya Nair','Private Banker','Crown Meridian Bank','banker','Discreet and risk-conscious','Grow lending and wealth-management relationships'],['Ruth Mensah','Commissioner','West African Trade Authority','regulator','Formal and evidence-driven','Ensure compliance and protect public confidence'],['Daniel Brooks','Investigations Editor','The Continental Ledger','journalist','Persistent and skeptical','Publish stories that withstand scrutiny'],['Omar Haddad','Founder and CEO','Helix Industrial Systems','competitor','Ambitious and highly competitive','Win market share and recruit scarce talent'],['Grace Osei','Managing Director','Osei Global Supply','supplier','Practical and price-sensitive','Secure long-term procurement contracts'],['Samuel Dube','Chairman','Dube Ventures','friend','Sociable but strategically cautious','Build trusted business relationships'],['Alex Chen','General Partner','Summit Frontier Partners','investor','Analytical and impatient','Find high-growth investments with governance discipline']];
 const scenarios=[['Strategic acquisition opportunity','A privately held competitor may be available at an attractive valuation. Finance wants diligence before any commitment.','strategy','high'],['Treasury and liquidity outlook','The CFO is reviewing cash reserves against an accelerated expansion plan.','finance','normal'],['Board governance review','The board has requested a clear explanation of execution risks and capital allocation.','board','high'],['New regional partnership','A cross-border partner has proposed commercial collaboration with meaningful upside and operational dependencies.','deal','normal'],['Reputation and stakeholder confidence','External stakeholders are watching how the group responds to shifting market conditions.','risk','normal']];
@@ -178,16 +179,26 @@ export async function startCall(user,contactId,inviteId=null){
     return (await q('INSERT INTO calls(id,user_id,world_id,contact_id,invite_id) VALUES($1,$2,$3,$4,$5) RETURNING *',[uid(),user.id,w.id,c.id,inviteId]))[0];
   });
 
-  const history=await sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 10',[user.id,c.id]);
-  const previous=await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id]);
-  const colleagues=await sql('SELECT name,title,company FROM contacts WHERE user_id=$1 AND id<>$2 ORDER BY title,name',[user.id,c.id]);
-  const invitation=inviteId?await one('SELECT subject,preview FROM invites WHERE id=$1 AND user_id=$2 AND contact_id=$3',[inviteId,user.id,c.id]):null;
+  // Independent reads in parallel keep call start-up fast.
+  const [history,previous,colleagues,invitation,settings]=await Promise.all([
+    sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 10',[user.id,c.id]),
+    sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id]),
+    sql('SELECT name,title,company FROM contacts WHERE user_id=$1 AND id<>$2 ORDER BY title,name',[user.id,c.id]),
+    inviteId?one('SELECT subject,preview FROM invites WHERE id=$1 AND user_id=$2 AND contact_id=$3',[inviteId,user.id,c.id]):null,
+    one('SELECT voice_engine FROM settings WHERE user_id=$1',[user.id])
+  ]);
   const actionToken=createVapiActionToken({userId:user.id,callId:call.id,sourceContactId:c.id});
+  const context=(await characterPrompt(user,c,history.reverse(),w))+' Your own recaps of your last calls with the Chairman (your memory, not records; may contain mistakes): '+previous.map(p=>p.summary).join(' | ').slice(0,3500)+(invitation?' Incoming call reason: '+invitation.subject+' — '+invitation.preview:'');
+  const voicePrompt=buildVoicePrompt({contact:c,chairmanName:user.name,worldName:w.name,context,colleagues});
+  // Stored so a server-side voice brain can answer every turn without rebuilding context.
+  await sql('UPDATE calls SET voice_prompt=$1 WHERE id=$2 AND user_id=$3',[voicePrompt,call.id,user.id]);
 
   return {
     call,
     contact:c,
-    context:(await characterPrompt(user,c,history.reverse(),w))+' Your own recaps of your last calls with the Chairman (your memory, not records; may contain mistakes): '+previous.map(p=>p.summary).join(' | ').slice(0,3500)+(invitation?' Incoming call reason: '+invitation.subject+' — '+invitation.preview:''),
+    context,
+    voicePrompt,
+    voiceEngine:settings?.voice_engine==='own'?'own':'vapi',
     assistantId:c.vapi_assistant_id||process.env.VAPI_ASSISTANT_ID||null,
     actionToken,
     colleagues

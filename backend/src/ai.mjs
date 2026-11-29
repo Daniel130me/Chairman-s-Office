@@ -120,3 +120,14 @@ export async function ask(system,prompt,{fallback='',json=false,validate}={}){
   console.warn('AI providers exhausted',order.join(','),'attempted',attempted);
   return fallback;
 }
+
+// OpenAI-compatible providers that can stream (used by the live voice brain), in the
+// user's effective order. Keys stay server-side; callers must never serialise them.
+export async function streamingProviders(userId){
+  return (await effectiveOrder(userId)).map(name=>{
+    const c=config(name);
+    return {name,url:definitions[name].url,model:c.model||definitions[name].model,key:c.key?.trim()};
+  }).filter(p=>p.url&&p.key);
+}
+// Usage accounting for streamed completions; attributed to the current AI scope's user.
+export const recordProviderUsage=(provider,model,attempts,successes,input,output)=>record(provider,model,attempts,successes,input,output);
