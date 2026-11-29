@@ -191,12 +191,15 @@ export async function startCall(user,contactId,inviteId=null){
     sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 10',[user.id,c.id]),
     sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id]),
     sql('SELECT name,title,company FROM contacts WHERE user_id=$1 AND id<>$2 ORDER BY title,name',[user.id,c.id]),
-    inviteId?one('SELECT subject,preview FROM invites WHERE id=$1 AND user_id=$2 AND contact_id=$3',[inviteId,user.id,c.id]):null,
+    inviteId?one('SELECT subject,preview,kind,schedule_key FROM invites WHERE id=$1 AND user_id=$2 AND contact_id=$3',[inviteId,user.id,c.id]):null,
     one('SELECT voice_engine FROM settings WHERE user_id=$1',[user.id])
   ]);
   const actionToken=createVapiActionToken({userId:user.id,callId:call.id,sourceContactId:c.id});
+  const sourceCallId=invitation?.schedule_key?.match(/^(?:immediate|scheduled):([0-9a-f-]{36}):/i)?.[1];
+  const source=sourceCallId?await one('SELECT c.name FROM calls a JOIN contacts c ON c.id=a.contact_id AND c.user_id=a.user_id WHERE a.id=$1 AND a.user_id=$2 AND a.world_id=$3',[sourceCallId,user.id,w.id]):null;
+  const callOrigin=invitation?.kind==='delegated-call'?(source?'Verified call origin: '+source.name+' arranged this call at the Chairman’s request. Say who asked you to call; do not claim the Chairman contacted you directly.':'This is a delegated call; the requesting colleague is not confirmed. Do not invent who arranged it.'):'';
   const context=(await characterPrompt(user,c,history.reverse(),w,{voice:true}))+' Your own recaps of your last calls with the Chairman (your memory, not records; may contain mistakes): '+previous.map(p=>p.summary).join(' | ').slice(0,3500)+(invitation?' Incoming call reason: '+invitation.subject+' — '+invitation.preview:'');
-  const voicePrompt=buildVoicePrompt({contact:c,chairmanName:user.name,worldName:w.name,context,colleagues});
+  const voicePrompt=buildVoicePrompt({contact:c,chairmanName:user.name,worldName:w.name,context,colleagues,callOrigin});
   // Stored so a server-side voice brain can answer every turn without rebuilding context.
   await sql('UPDATE calls SET voice_prompt=$1 WHERE id=$2 AND user_id=$3',[voicePrompt,call.id,user.id]);
 
