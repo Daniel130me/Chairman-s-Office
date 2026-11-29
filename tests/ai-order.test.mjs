@@ -22,14 +22,14 @@ test('AI_ORDER ignores unknown names and removes duplicates',()=>{
   }
 });
 
-test('provider status follows the configured order and model names',()=>{
+test('provider status follows the configured order and model names',async()=>{
   const previous={order:process.env.AI_ORDER,groq:process.env.GROQ_API_KEY,zai:process.env.ZAI_API_KEY,zaiModel:process.env.ZAI_MODEL};
   try{
     process.env.AI_ORDER='zai,groq';
     process.env.ZAI_API_KEY='test-key';
     process.env.GROQ_API_KEY='';
     process.env.ZAI_MODEL='glm-4.7-flash';
-    assert.deepEqual(aiStatus(),[
+    assert.deepEqual(await aiStatus(),[
       {name:'zai',model:'glm-4.7-flash',configured:true},
       {name:'groq',model:'openai/gpt-oss-20b',configured:false}
     ]);

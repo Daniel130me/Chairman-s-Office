@@ -20,7 +20,7 @@ test('provider selection continues when syntactically valid JSON is semantically
   assert.deepEqual(result,{action:'review'});
   assert.equal(calls.length,2);
   assert.equal(calls[0].payload.response_format.type,'json_object');
-  assert.equal(aiStatus().filter(p=>p.configured).length,2);
+  assert.equal((await aiStatus()).filter(p=>p.configured).length,2);
   assert.equal(parseOutput('not JSON',true),null);
  }finally{
   globalThis.fetch=saved.fetch;
