@@ -20,9 +20,9 @@ self.onmessage=({data})=>{
   stream.acceptWaveform(data.rate,new Float32Array(data.samples));
   while(recognizer.isReady(stream))recognizer.decode(stream);
   const text=String(recognizer.getResult(stream).text||'').trim();
-  if(text!==last){last=text;postMessage({type:'partial',text});}
+  if(text!==last){last=text;postMessage({type:'partial',text,generation:data.generation});}
   if(recognizer.isEndpoint(stream)){
-   if(text)postMessage({type:'final',text});
+   if(text)postMessage({type:'final',text,generation:data.generation});
    recognizer.reset(stream);last='';
   }
   postMessage({type:'ack'});
