@@ -1,4 +1,4 @@
-const CACHE='chairmans-office-v6';
+const CACHE='chairmans-office-v7';
 const PUBLIC_SHELL=['/offline.html','/icon-192.png','/icon-512.png','/apple-touch-icon.png','/manifest.webmanifest'];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const safeId=value=>typeof value==='string'&&UUID.test(value)?value:null;
@@ -31,7 +31,7 @@ self.addEventListener('push',event=>{
  // User-visible push is required by browsers; expired calls become generic activity notices.
  const title=inviteId&&!expired?'Incoming executive call':"Chairman's Office";
  const body=inviteId&&!expired?'Incoming business call. Open your office to answer.':expired?'A call invitation expired. Check your activity.':'Your office has an update. Open the app to review it.';
- event.waitUntil(self.registration.showNotification(title,{body,icon:'/icon-192.png',badge:'/icon-192.png',tag:inviteId||eventId||'executive',renotify:!!inviteId&&!expired,requireInteraction:!!inviteId&&!expired,actions:[{action:'open',title:inviteId&&!expired?'Open to answer':'View update'}],data:{inviteId:expired?null:inviteId,eventId,target:expired?'activity':target,expiresAt}}));
+ event.waitUntil(self.registration.showNotification(title,{body,icon:'/icon-192.png',badge:'/icon-192.png',tag:inviteId||eventId||'executive',renotify:!!inviteId&&!expired,requireInteraction:!!inviteId&&!expired,silent:false,...(inviteId&&!expired?{vibrate:[300,150,300,150,500]}:{}),actions:[{action:'open',title:inviteId&&!expired?'Open to answer':'View update'}],data:{inviteId:expired?null:inviteId,eventId,target:expired?'activity':target,expiresAt}}));
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();const data=event.notification.data||{},rawInvite=safeId(data.inviteId),expired=!!rawInvite&&(!Number.isFinite(data.expiresAt)||Date.now()>=data.expiresAt),inviteId=expired?null:rawInvite,eventId=safeId(data.eventId),target=expired?'activity':safeTarget(data.target);
