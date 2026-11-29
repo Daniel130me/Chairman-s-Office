@@ -4,6 +4,7 @@ import {meetingProposalChoices} from './calendar-proposals.mjs';
 import {previewText} from './rich-text.mjs';
 import {Phone,PhoneOff,MessageCircle,Users,CalendarDays,BriefcaseBusiness,Landmark,FileText,Scale,ShieldCheck,Settings as SettingsIcon,Bell,Wifi,BatteryFull,Signal,ChevronLeft,ChevronRight,Search,Plus,Send,Mic,MicOff,Volume2,VolumeX,Home as HomeIcon,Clock3,Sun,Moon,CloudSun,ArrowUpRight,ArrowDownLeft,Check,CheckCheck,MoreVertical,Menu,LockKeyhole,Unlock,Power,Grid3X3,Headphones,UserRound,Building2,TrendingUp,AlertTriangle,Newspaper,Video,Paperclip,Trash2,RefreshCw,Mail as MailIcon,ClipboardList,Globe2,ChartNoAxesCombined,Camera,Pause,Play,Download,Keyboard,Star,HandCoins,UserPlus,X,Copy,PhoneCall,Boxes,Plane,HeartHandshake} from 'lucide-react';
 import Vapi from '@vapi-ai/web';
+import {HUMAN_VOICE_RULES} from '../../lib/human-voice.mjs';
 import {describeVapiFailure,formatVapiStage} from '../../lib/vapi-client-errors.mjs';
 import { authClient } from '../../lib/auth/client.js';
 import{api,usd,shortDate,shortTime,toUint8}from './api.js';import{playRing,stopRing,clickTone,unlockAudio}from './sound.js';
