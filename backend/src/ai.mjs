@@ -55,6 +55,12 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
   const provider=definitions[name];
   const payload={model:c.model||provider.model,
     messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:json?0.3:0.78,max_tokens:json?1800:850};
+  if(name==='openai'&&/^gpt-5/.test(payload.model)){
+    delete payload.temperature;
+    delete payload.max_tokens;
+    payload.max_completion_tokens=json?3500:1800;
+    payload.reasoning_effort='low';
+  }
   if(name==='zai')payload.thinking={type:'disabled'};
   // Native JSON mode when supported; gateways/models may reject it, in which
   // case retry once without that optional field under the same time budget.
