@@ -1,4 +1,5 @@
-import {reserveProviderAttempt,finishProviderAttempt} from '../../lib/autonomous-ai-budget.mjs';
+import {reserveProviderAttempt,finishProviderAttempt,aiUserId} from '../../lib/autonomous-ai-budget.mjs';
+import {sql} from './db.mjs';
 const definitions={
   groq:{url:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-20b'},
   gemini:{model:'gemini-2.5-flash'},
@@ -27,8 +28,22 @@ export function providerOrder(){
   const names=(configured?configured.split(','):defaultOrder).map(x=>x.trim().toLowerCase()).filter(x=>Object.hasOwn(definitions,x));
   return [...new Set(names)];
 }
-export function aiStatus(){
-  return providerOrder().map(name=>{
+export async function effectiveOrder(userId=aiUserId()){
+ const allowed=providerOrder();if(!userId)return allowed;
+ const [row]=await sql('SELECT provider_order FROM ai_provider_preferences WHERE user_id=$1',[userId]);
+ return [...new Set([...(row?.provider_order||[]).filter(x=>allowed.includes(x)),...allowed])];
+}
+export async function saveProviderOrder(userId,order){
+ const allowed=providerOrder();if(!Array.isArray(order)||order.length!==allowed.length||new Set(order).size!==allowed.length||order.some(x=>!allowed.includes(x)))return false;
+ await sql('INSERT INTO ai_provider_preferences(user_id,provider_order) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET provider_order=excluded.provider_order',[userId,order]);return true;
+}
+export async function providerUsage(userId){return sql("SELECT day::text,provider,model,attempts::text,successes::text,input_tokens::text,output_tokens::text,metered::text FROM ai_provider_usage WHERE user_id=$1 AND day >= (now() AT TIME ZONE 'UTC')::date-6 ORDER BY day DESC,provider,model",[userId]);}
+async function record(provider,model,attempts,successes,input,output){
+ const userId=aiUserId();if(!userId)return;const known=Number.isSafeInteger(input)&&Number.isSafeInteger(output)&&input>=0&&output>=0;
+ await sql("INSERT INTO ai_provider_usage(user_id,day,provider,model,attempts,successes,input_tokens,output_tokens,metered) VALUES($1,(now() AT TIME ZONE 'UTC')::date,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,day,provider,model) DO UPDATE SET attempts=ai_provider_usage.attempts+excluded.attempts,successes=ai_provider_usage.successes+excluded.successes,input_tokens=ai_provider_usage.input_tokens+excluded.input_tokens,output_tokens=ai_provider_usage.output_tokens+excluded.output_tokens,metered=ai_provider_usage.metered+excluded.metered",[userId,provider,model,attempts,successes,known?input:0,known?output:0,known?1:0]).catch(e=>console.warn('Provider accounting',e.code||e.name));
+}
+export async function aiStatus(userId){
+  return (await effectiveOrder(userId)).map(name=>{
     const c=config(name);
     return {name,model:c.model||definitions[name].model,configured:!!c.key?.trim()};
   });
@@ -48,7 +63,7 @@ async function requestGemini(system,prompt,signal,json,c,dispatch){
     body:JSON.stringify(payload),signal
   }));
   if(!response.ok){console.warn('AI provider HTTP status','gemini',response.status);return null;}
-  const parts=(await response.json()).candidates?.[0]?.content?.parts||[];
+  const result=await response.json();await record('gemini',model,0,1,result.usageMetadata?.promptTokenCount,result.usageMetadata?.candidatesTokenCount);const parts=result.candidates?.[0]?.content?.parts||[];
   return parts.filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('')||null;
 }
 async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
@@ -72,10 +87,10 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
     response=await send();
   }
   if(!response.ok){console.warn('AI provider HTTP status',name,response.status);return null;}
-  return (await response.json()).choices?.[0]?.message?.content||null;
+  const result=await response.json();await record(name,payload.model,0,1,result.usage?.prompt_tokens,result.usage?.completion_tokens);return result.choices?.[0]?.message?.content||null;
 }
 export async function ask(system,prompt,{fallback='',json=false,validate}={}){
-  const order=providerOrder();
+  const order=await effectiveOrder();
   let attempted=0;
   for(const name of order){
     const c=config(name);
@@ -84,7 +99,7 @@ export async function ask(system,prompt,{fallback='',json=false,validate}={}){
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),14000);
     let ticket=null,outputCharacters=0,success=false;
-    const dispatch=async fn=>{if(ticket)await finishProviderAttempt(ticket,0,false);ticket=null;ticket=await reserveProviderAttempt(name,system.length+prompt.length);return fn();};
+    const dispatch=async fn=>{if(ticket)await finishProviderAttempt(ticket,0,false);ticket=null;ticket=await reserveProviderAttempt(name,system.length+prompt.length);await record(name,c.model||definitions[name].model,1,0);return fn();};
     try{
       const value=name==='gemini'
         ?await requestGemini(system,prompt,controller.signal,json,c,dispatch)
