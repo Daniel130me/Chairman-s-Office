@@ -4,6 +4,8 @@ import {meetingProposalChoices} from './calendar-proposals.mjs';
 import {previewText} from './rich-text.mjs';
 import {Phone,PhoneOff,MessageCircle,Users,CalendarDays,BriefcaseBusiness,Landmark,FileText,Scale,ShieldCheck,Settings as SettingsIcon,Bell,Wifi,BatteryFull,Signal,ChevronLeft,ChevronRight,Search,Plus,Send,Mic,MicOff,Volume2,VolumeX,Home as HomeIcon,Clock3,Sun,Moon,CloudSun,ArrowUpRight,ArrowDownLeft,Check,CheckCheck,MoreVertical,Menu,LockKeyhole,Unlock,Power,Grid3X3,Headphones,UserRound,Building2,TrendingUp,AlertTriangle,Newspaper,Video,Paperclip,Trash2,RefreshCw,Mail as MailIcon,ClipboardList,Globe2,ChartNoAxesCombined,Camera,Pause,Play,Download,Keyboard,Star,HandCoins,UserPlus,X,Copy,PhoneCall,Boxes,Plane,HeartHandshake} from 'lucide-react';
 import Vapi from '@vapi-ai/web';
+import {buildVapiCallConfig} from '../../lib/vapi-call-config.mjs';
+import {BUILT_VERSION,isStale,liveVersion} from '../../lib/app-version.mjs';
 import {describeVapiFailure,formatVapiStage} from '../../lib/vapi-client-errors.mjs';
 import { authClient } from '../../lib/auth/client.js';
 import{api,usd,shortDate,shortTime,toUint8}from './api.js';import{playRing,stopRing,clickTone,unlockAudio}from './sound.js';
@@ -35,7 +37,7 @@ const [user,setUser]=useState(null),[world,setWorld]=useState(null),[loading,set
 const pwa=usePwa(),[bootError,setBootError]=useState(''),[syncError,setSyncError]=useState(''),[lastSync,setLastSync]=useState(null),[updateDismissed,setUpdateDismissed]=useState(false),[notificationSetup,setNotificationSetup]=useState(null),[notificationSetupBusy,setNotificationSetupBusy]=useState(false);
 const sessionEpoch=useRef(0),requestSeq=useRef(0),appliedSeq=useRef(0),pollBusy=useRef(false),sessionChannel=useRef(null),loggingOut=useRef(false),sessionUser=useRef(null),notificationSync=useRef(false);
 const checkpointRef=useRef({id:null,saved:0,task:null});
-const vapiRef=useRef(null),transcriptRef=useRef([]),callRef=useRef(null),dialingRef=useRef(false),finishingRef=useRef(false),lastInvite=useRef(null),targetInvite=useRef(null),knownInviteIds=useRef(new Set()),toastTimer=useRef(null),callStartTimer=useRef(null),callOutcomeRef=useRef(null),callFailureReasonRef=useRef(''),callFailureRef=useRef(null),vapiCallIdRef=useRef(null),callConnectedRef=useRef(false);const notify=s=>{setToast(s);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),4500)};
+const vapiRef=useRef(null),transcriptRef=useRef([]),callRef=useRef(null),dialingRef=useRef(false),finishingRef=useRef(false),lastInvite=useRef(null),targetInvite=useRef(null),knownInviteIds=useRef(new Set()),toastTimer=useRef(null),callStartTimer=useRef(null),callOutcomeRef=useRef(null),callFailureReasonRef=useRef(''),callFailureRef=useRef(null),vapiCallIdRef=useRef(null),updatePendingRef=useRef(false),callConnectedRef=useRef(false);const notify=s=>{setToast(s);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),4500)};
 const reload=async()=>{
  const epoch=sessionEpoch.current,seq=++requestSeq.current;
  try{const r=await api('/state');if(epoch!==sessionEpoch.current||loggingOut.current)return r.state;
@@ -101,6 +103,21 @@ if(incoming&&liveInvite(active)&&(!target||target.id===incoming.id))return;
 if(target&&target.id!==incoming?.id){stopRing();lastInvite.current=null;targetInvite.current=null;}
 const invite=target||due[0];if(invite&&lastInvite.current!==invite.id){lastInvite.current=invite.id;setIncoming(invite);}},[world?.invites,call,clock,incoming,pwa.visible,pwa.online,syncError]);
 useEffect(()=>{if(!incoming||call||!pwa.visible||!pwa.online||syncError||!liveInvite(incoming)){stopRing();setRinging(false);return;}setRinging(true);playRing();try{navigator.vibrate?.([250,150,250,150,350]);}catch{}return()=>{stopRing();try{navigator.vibrate?.(0);}catch{}};},[incoming?.id,call,pwa.visible,pwa.online,syncError]);
+// Keep an installed app on the live version. Checks run on returning to the app and every
+// 10 minutes, never during a call; a pending update is applied when it is safe.
+useEffect(()=>{
+  let stopped=false;
+  async function check(applyNow){
+    const live=await liveVersion();if(stopped||!isStale(BUILT_VERSION,live))return;
+    updatePendingRef.current=true;
+    if(applyNow&&!callRef.current&&!dialingRef.current)window.location.reload();
+  }
+  const onVisible=()=>{if(document.visibilityState==='visible')void check(true);};
+  document.addEventListener('visibilitychange',onVisible);
+  void check(true);
+  const timer=setInterval(()=>{if(document.visibilityState==='visible')void check(false);},600000);
+  return()=>{stopped=true;document.removeEventListener('visibilitychange',onVisible);clearInterval(timer);};
+},[]);
 function go(dest,entry=null){setStack(s=>[...s,{page,detail}]);setPage(dest);setDetail(entry);setDrawer(false);setShade(false);clickTone()}
 function back(){setStack(s=>{const n=[...s],last=n.pop();if(last){setPage(last.page);setDetail(last.detail)}else{setPage('home');setDetail(null)}return n})}
 function home(){setPage('home');setStack([]);setDetail(null);setDrawer(false);setShade(false);}
@@ -113,6 +130,8 @@ async function decline(){if(!incoming)return;try{await api(`/invites/${incoming.
 // A second tap cannot start another connection while the first is connecting.
 async function connect(c,inviteId){
   if(!c||dialingRef.current||callRef.current)return;
+  // A newer version is live: load it first so the call uses current behaviour (no network wait here).
+  if(updatePendingRef.current){notify('Updating to the latest version. Please call again in a moment.');window.location.reload();return;}
   dialingRef.current=true;
   stopRing();setRinging(false);
   try{
@@ -181,108 +200,18 @@ async function startVapi(data,c){
       void finishVoice(false,failed?'failed':'completed',failed?callFailureReasonRef.current:'');
     });
 
-    // Built on the server (lib/voice-prompt.mjs) so every voice provider gets the same instructions.
-    const systemPrompt=data.voicePrompt||data.context;
-
-    const callTool={
-      type:'function',async:false,
-      function:{
-        name:'arrange_internal_call',
-        description:'Arrange an incoming in-app call from an executive to the Chairman, either immediately or after a requested delay. Use this when the Chairman asks a colleague to call him or asks you to call him back. This does not place a real-world phone call.',
-        parameters:{type:'object',properties:{
-          recipient:{type:'string',description:'The executive’s name or job title. Omit this for a callback from the current speaker.'},
-          delaySeconds:{type:'integer',minimum:0,maximum:86400,description:'0 for an immediate call; otherwise the exact delay in seconds, for example 30 for 30 seconds.'},
-          reason:{type:'string',maxLength:240,description:'A concise copy of the Chairman’s exact request. Preserve timing words such as now, later, or in 30 seconds.'}
-        },required:['reason'],additionalProperties:false}
-      },
-      server:{url:window.location.origin+'/api/vapi/tools'},
-      parameters:[{key:'action_token',value:'{{ actionToken }}'}],
-      messages:[{type:'request-start',content:'Sure, one sec.'}]
-    };
-    const sendMessageTool={
-      type:'function',async:false,
-      function:{
-        name:'send_chairman_message',
-        description:'MANDATORY action: save a debrief, recap, summary, call notes or requested text from the current call into the Chairman’s Messages app. Invoke this immediately when the Chairman asks you to send or text something. Compose the complete message from verified facts. Do not read out the debrief instead of using this tool. Do not claim delivery unless this tool succeeds. This is an in-app message, not an SMS.',
-        parameters:{type:'object',properties:{
-          body:{type:'string',minLength:1,maxLength:3500,description:'The complete, polished message to save in the Chairman’s Office Messages app. Include only verified facts and clearly label any open questions or pending decisions.'}
-        },required:['body'],additionalProperties:false}
-      },
-      server:{url:window.location.origin+'/api/vapi/tools'},
-      parameters:[{key:'action_token',value:'{{ actionToken }}'}],
-      messages:[
-        {type:'request-start',content:'Okay, sending that over to you now.'},
-        {type:'request-complete',content:'Done, you should have it.'},
-        {type:'request-failed',content:'Hmm, that didn’t go through. It hasn’t been sent.'}
-      ]
-    };
-    const colleagueCallTool={
-      type:'function',async:false,
-      function:{
-        name:'arrange_colleague_call',
-        description:'Queue a persistent in-app call from you to another named executive or stakeholder in the Chairman’s Office directory. Use this when the Chairman asks you to call or speak with another person. If he asks you to report back or call him afterwards, set report_back=true.',
-        parameters:{type:'object',properties:{
-          recipient:{type:'string',minLength:1,maxLength:200,description:'Exact contact name or unique role from the executive directory.'},
-          reason:{type:'string',minLength:3,maxLength:500,description:'What you must discuss, explain, confirm or negotiate with the recipient.'},
-          report_back:{type:'boolean',description:'Set true if the Chairman wants a written report and an incoming callback from you after the colleague call.'}
-        },required:['recipient','reason','report_back'],additionalProperties:false}
-      },
-      server:{url:window.location.origin+'/api/vapi/tools'},
-      parameters:[{key:'action_token',value:'{{ actionToken }}'}],
-      messages:[
-        {type:'request-start',content:'Okay, let me set that up.'},
-        {type:'request-complete',content:'Right, I’ll give them a call.'},
-        {type:'request-failed',content:'I couldn’t set that call up, so it hasn’t happened.'}
-      ]
-    };
-    const overrides={
-      firstMessage:'Hello, '+String(c.name||'').replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i,'').split(/\s+/)[0]+' speaking.',
-      variableValues:{
-        character_name:c.name,character_title:c.title,character_company:c.company,
-        chairman_name:user?.name||'Chairman',executive_context:data.context,
-        available_colleagues:(data.colleagues||[]).map(person=>person.name+' — '+person.title+' at '+person.company).join('; '),actionToken:data.actionToken||''
-      },
-      ...(data.actionToken&&data.voiceEngine!=='own'?{'tools:append':voiceTools()}:{})
-    };
-    function voiceTools(){return [callTool,sendMessageTool,colleagueCallTool,{
-        type:'function',async:false,function:{
-          name:'propose_business_action',
-          description:'Submit a consequential company action for the Chairman’s approval. Never execute it yourself. Supported action types are expense, hire, fire, activate-contract and assign-task.',
-          parameters:{type:'object',properties:{
-            action_type:{type:'string',enum:['expense','hire','fire','activate-contract','assign-task']},
-            title:{type:'string'},reason:{type:'string'},
-            payload:{type:'object',properties:{
-              companyId:{type:'string'},amount:{type:'string'},description:{type:'string'},
-              name:{type:'string'},title:{type:'string'},salary:{type:'string'},
-              employmentId:{type:'string'},contractId:{type:'string'},
-              assigneeId:{type:'string'},detail:{type:'string'},taskType:{type:'string'}
-            },additionalProperties:false}
-          },required:['action_type','title','reason','payload'],additionalProperties:false}
-        },
-        server:{url:window.location.origin+'/api/vapi/tools'},
-        parameters:[{key:'action_token',value:'{{ actionToken }}'}],
-        messages:[{type:'request-start',content:'Okay, I’ll put that forward for your sign-off.'}]
-      }];}
+    // One shared builder (lib/vapi-call-config.mjs) so the exact request can be validated against Vapi.
+    const {overrides,systemPrompt,injectSystemPrompt}=buildVapiCallConfig({data,contact:c,chairmanName:user?.name,origin:window.location.origin,
+      modelProvider:process.env.NEXT_PUBLIC_VAPI_MODEL_PROVIDER,modelName:process.env.NEXT_PUBLIC_VAPI_MODEL});
     // Do not label the call connected until the SDK confirms the live session.
     callStartTimer.current=setTimeout(()=>{
       if(!callConnectedRef.current&&callRef.current)failVapiConnection({type:'connection-timeout',stage:'daily-call-join',error:'Vapi did not confirm a live audio connection within 22 seconds.'});
     },22000);
-    // Make our prompt the call's system prompt when the saved assistant's provider and model are
-    // configured (they must match the Vapi dashboard, otherwise Vapi replaces the whole model
-    // object). Without them, fall back to injecting the prompt as a message after start.
-    const modelProvider=process.env.NEXT_PUBLIC_VAPI_MODEL_PROVIDER,modelName=process.env.NEXT_PUBLIC_VAPI_MODEL;
-    // 'own' engine: Vapi carries audio only; replies come from our /api/voice-llm endpoint,
-    // which holds the prompt server-side. A different provider replaces Vapi's whole model
-    // object, so the tools must be supplied here too.
-    const ownBrain=data.voiceEngine==='own'&&Boolean(data.actionToken);
-    if(ownBrain)overrides.model={provider:'custom-llm',url:window.location.origin+'/api/voice-llm/'+encodeURIComponent(data.actionToken),model:'chairmans-office-voice',messages:[{role:'system',content:'Instructions are supplied by the server.'}],tools:voiceTools()};
-    const promptIsSystem=ownBrain||Boolean(modelProvider&&modelName);
-    if(!ownBrain&&promptIsSystem)overrides.model={provider:modelProvider,model:modelName,messages:[{role:'system',content:systemPrompt}]};
     const session=await v.start(assistant,overrides);
     vapiCallIdRef.current=typeof session?.id==='string'?session.id:null;
     if(!session&&!callConnectedRef.current)failVapiConnection({type:'empty-session',stage:'web-call-creation',error:'Vapi returned no active web-call session.'});
     // Context injection is useful but must not terminate an otherwise live call.
-    if(!promptIsSystem)try{
+    if(injectSystemPrompt)try{
       v.send({type:'add-message',message:{role:'system',content:'IMPORTANT: The following call-specific instructions supersede any conflicting saved Vapi assistant identity or prompt. '+systemPrompt},triggerResponseEnabled:false});
     }catch(error){console.warn('[Vapi] call context injection failed',String(error?.message||error).slice(0,180));}
   }catch(error){

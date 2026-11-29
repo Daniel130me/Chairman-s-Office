@@ -9,10 +9,11 @@ test('service worker limits caching to public Next assets',()=>assert.match(read
 test('accepting an invitation checks owner, contact, due time and status',()=>assert.match(read('backend/src/world.mjs'),/contact_id=\$3 AND status='pending' AND due_at<=now\(\)/));
 
 test('voice calls use the saved executive identity and an in-world action tool',()=>{
-  const app=read('frontend/src/App.jsx');
+  // Call settings now live in lib/vapi-call-config.mjs, shared with the validation script.
+  const app=read('frontend/src/App.jsx')+read('lib/vapi-call-config.mjs');
   const world=read('backend/src/world.mjs');
   const tools=read('lib/vapi-tools.mjs');
-  assert.match(app,/name:c\.name/);
+  assert.match(app,/character_name:contact\.name/);
   assert.match(app,/type:'add-message'/);
   assert.match(app,/\'tools:append\'/);
   assert.match(app,/arrange_internal_call/);
