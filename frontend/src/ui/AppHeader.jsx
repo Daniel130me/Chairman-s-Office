@@ -1,0 +1,2 @@
+import {ChevronLeft,MoreVertical} from 'lucide-react';
+export function AppHeader({title,back,action,subtitle}){return <div className="app-header"><div className="app-header-top"><button className="icon-circle" onClick={back} aria-label="Back"><ChevronLeft/></button>{action||<span className="app-header-dots"><MoreVertical size={19}/></span>}</div><div className="app-header-main"><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div></div>}

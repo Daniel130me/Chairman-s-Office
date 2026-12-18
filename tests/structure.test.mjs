@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readFrontendSource} from './frontend-source.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('legacy API domains remain available',()=>{const routes=read('lib/routes.mjs');for(const name of ['health','me','state','providers','world','messages','contacts','calls/start','invites','meetings','decisions','tenders','settings','push/public','push/subscribe'])assert.ok(routes.includes("'"+name+"'"),name);});
 test('auth does not grant access based on email alone',()=>{const code=read('lib/profile.mjs');assert.match(code,/emailVerified/);assert.match(code,/WHERE auth_user_id=\$1/);assert.match(code,/ON CONFLICT DO NOTHING/);assert.doesNotMatch(code,/WHERE email=/);});
@@ -10,7 +11,7 @@ test('accepting an invitation checks owner, contact, due time and status',()=>as
 
 test('voice calls use the saved executive identity and an in-world action tool',()=>{
   // Call settings now live in lib/vapi-call-config.mjs, shared with the validation script.
-  const app=read('frontend/src/App.jsx')+read('lib/vapi-call-config.mjs');
+  const app=readFrontendSource()+read('lib/vapi-call-config.mjs');
   const world=read('backend/src/world.mjs');
   const tools=read('lib/vapi-tools.mjs');
   assert.match(app,/character_name:contact\.name/);
@@ -28,7 +29,7 @@ test('delayed callbacks use durable workflows and prompt incoming-call polling',
   assert.match(read('lib/executive-actions.mjs'),/completeScheduledCall/);
   assert.match(read('lib/push.mjs'),/export async function deliverInvitePush/);
   assert.match(read('app/api/invites/pending/route.js'),/pendingInvites/);
-  assert.match(read('frontend/src/App.jsx'),/api\('\/invites\/pending'\)/);
+  assert.match(readFrontendSource(),/api\('\/invites\/pending'\)/);
 });
 test('scheduled call actions have database-level idempotency protection',()=>{
   assert.match(read('lib/migrate.mjs'),/scheduler_jobs_action_key_unique/);
@@ -37,7 +38,7 @@ test('scheduled call actions have database-level idempotency protection',()=>{
 
 test('direct messages and group conversations keep separate state keys',()=>{
   const communications=read('lib/autonomous-communications.mjs');
-  const app=read('frontend/src/App.jsx');
+  const app=readFrontendSource();
   assert.match(communications,/return \{worldConversations:conversations,worldConversationMessages(?:,|\})/);
   assert.match(app,/state\.worldConversations/);
   assert.match(app,/state\.worldConversationMessages/);
@@ -51,7 +52,7 @@ test('legacy null engine-lock timestamps do not block world ticks',()=>{
   assert.match(migration,/UPDATE engine_control SET last_tick='-infinity' WHERE last_tick IS NULL/);
 });
 test('the Activity timeline is connected to the phone and its recorded sources',()=>{
-  const app=read('frontend/src/App.jsx');
+  const app=readFrontendSource();
   const feed=read('frontend/src/activity-feed.js');
   assert.match(app,/buildActivityFeed/);
   assert.match(app,/View full Activity timeline/);
@@ -95,7 +96,7 @@ test('world stages isolate failures and record their actual health',()=>{
 });
 
 test('activity history is authenticated, tenant-scoped and uses stable cursor pagination',()=>{
- const backend=read('lib/activity-history.mjs'),routes=read('lib/routes.mjs'),app=read('frontend/src/App.jsx');
+ const backend=read('lib/activity-history.mjs'),routes=read('lib/routes.mjs'),app=readFrontendSource();
  assert.match(backend,/t\.user_id=\$1/);
  assert.match(backend,/ORDER BY ts DESC,source DESC,id DESC LIMIT 151/);
  assert.match(backend,/FOR UPDATE/);
@@ -105,7 +106,7 @@ test('activity history is authenticated, tenant-scoped and uses stable cursor pa
  assert.match(app,/mergeActivityHistory/);
 });
 
-test('voice notes use private authenticated playback and stable call linkage',()=>{const routes=read('lib/routes.mjs'),notes=read('lib/voice-notes.mjs'),app=read('frontend/src/App.jsx');assert.match(routes,/requireUser\(\)/);assert.match(notes,/v\.user_id=\$2/);assert.match(notes,/x-transcription-consent/);assert.match(notes,/client_message_key/);assert.match(app,/MediaRecorder/);assert.match(app,/api\/voice-notes/);});
+test('voice notes use private authenticated playback and stable call linkage',()=>{const routes=read('lib/routes.mjs'),notes=read('lib/voice-notes.mjs'),app=readFrontendSource();assert.match(routes,/requireUser\(\)/);assert.match(notes,/v\.user_id=\$2/);assert.match(notes,/x-transcription-consent/);assert.match(notes,/client_message_key/);assert.match(app,/MediaRecorder/);assert.match(app,/api\/voice-notes/);});
 
 
 test('real-world intelligence refresh is connected to the durable world engine and state',async()=>{
@@ -121,7 +122,7 @@ test('real-world intelligence refresh is connected to the durable world engine a
 
 test('calendar proposals and colleague delegation are persistent across messages, voice, phone and Activity',()=>{
  const world=read('backend/src/world.mjs'),calendar=read('lib/calendar-actions.mjs'),colleague=read('lib/colleague-calls.mjs');
- const app=read('frontend/src/App.jsx'),vapi=read('lib/vapi-tools.mjs'),schema=read('lib/economy-schema.mjs');
+ const app=readFrontendSource(),vapi=read('lib/vapi-tools.mjs'),schema=read('lib/economy-schema.mjs');
  const feed=read('frontend/src/activity-feed.js'),history=read('lib/activity-history.mjs');
  assert.match(world,/handleDelegatedColleagueCall/);
  assert.match(world,/handleChiefOfStaffCalendarRequest/);

@@ -1,0 +1,2 @@
+import {initials} from './format.js';
+export function Avatar({name,size=46,style={},photo=false}){const hues=[206,22,164,270,39,130];const hue=hues[[...(name||'A')].reduce((a,c)=>a+c.charCodeAt(0),0)%hues.length];return <span className="avatar" style={{width:size,height:size,fontSize:size*.31,background:`linear-gradient(145deg,hsl(${hue},58%,75%),hsl(${hue+18},36%,35%))`,...style}}>{initials(name)}</span>}

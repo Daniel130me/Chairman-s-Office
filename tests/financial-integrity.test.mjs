@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFrontendSource} from './frontend-source.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {accounts,deriveFinancialStatement} from '../lib/economy-rules.mjs';
@@ -7,7 +8,7 @@ import {economySchema} from '../lib/economy-schema.mjs';
 const operations=await readFile(new URL('../lib/operations.mjs',import.meta.url),'utf8');
 const personal=await readFile(new URL('../lib/personal-wealth.mjs',import.meta.url),'utf8');
 const routes=await readFile(new URL('../lib/routes.mjs',import.meta.url),'utf8');
-const app=await readFile(new URL('../frontend/src/App.jsx',import.meta.url),'utf8');
+const app=readFrontendSource();
 const kinds=['opening','sale','expense','capital','invoice','invoice-payment','purchase','supplier-payment','payroll','asset-purchase','loan-draw','loan-payment','tax-accrual','tax-payment','cogs','dividend','depreciation','interest-payment','investment-purchase','investment-sale','interest-accrual','accrued-interest-payment','expense-refund'];
 const fields={cash:'cash',accounts_receivable:'receivables',inventory:'inventory',fixed_assets:'fixed_assets',investments:'investments',accounts_payable:'payables',tax_payable:'tax_payable',loans_payable:'loans_payable',interest_payable:'interest_payable',equity:'contributed_equity',retained_earnings:'contributed_equity',revenue:'revenue',expense:'expenses',payroll_expense:'expenses',cost_of_goods_sold:'expenses',tax_expense:'expenses',depreciation_expense:'expenses',interest_expense:'expenses'};
 const creditNormal=new Set(['accounts_payable','tax_payable','loans_payable','interest_payable','equity','retained_earnings','revenue']);
