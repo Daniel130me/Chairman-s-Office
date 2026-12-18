@@ -55,7 +55,9 @@ test('the Activity timeline is connected to the phone and its recorded sources',
   const app=readFrontendSource();
   const feed=read('frontend/src/activity-feed.js');
   assert.match(app,/buildActivityFeed/);
-  assert.match(app,/View full Activity timeline/);
+  // The pull-down shade links to the full timeline as "Notification history".
+  assert.match(app,/Notification history/);
+  assert.match(app,/onOpenHistory=\{\(\)=>\{[^}]*go\('activity'\)/);
   for(const source of ['state.events','state.messages','state.calls','state.meetings','state.economy?.journal','state.operations?.auditLog','state.worldConversationMessages'])assert.ok(feed.includes(source),source);
 });
 

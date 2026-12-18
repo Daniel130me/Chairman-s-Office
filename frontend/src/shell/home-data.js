@@ -1,0 +1,127 @@
+// Pure helpers that turn the world payload into what the phone shell shows:
+// home screen layout, unread badges, widgets and lock-screen notifications.
+// Kept free of React so they can be unit tested in Node (tests/phone-shell.test.mjs).
+
+/** Apps pinned to the first home page, in reading order (4 per row). */
+export const HOME_APPS = Object.freeze([
+  'calendar', 'mail', 'finance', 'acquisitions',
+  'news', 'board', 'employees', 'travel',
+  'documents', 'security', 'family', 'approvals'
+]);
+
+/** Apps in the dock along the bottom of the home screen. */
+export const DOCK_APPS = Object.freeze(['phone', 'messages', 'contacts', 'assistant']);
+
+/** How many recently opened apps the Recent apps screen keeps. */
+export const MAX_RECENT_APPS = 6;
+
+const list = value => (Array.isArray(value) ? value : []);
+const toTime = value => {
+  if (value === null || value === undefined || value === '') return null; // new Date(null) would be 1970
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? time : null;
+};
+
+/**
+ * Unread or waiting counts per app id. Only counts that mean "this needs you"
+ * are shown, so a badge never appears for something already handled.
+ */
+export function appBadges(world = {}, pendingInvites = []) {
+  const unreadMail = list(world.messages)
+    .filter(m => m.channel === 'email' && m.direction === 'incoming' && !m.read_at).length;
+  const pendingApprovals = list(world.actionRequests).filter(r => r.status === 'pending').length;
+  const badges = { phone: list(pendingInvites).length, mail: unreadMail, approvals: pendingApprovals };
+  return Object.fromEntries(Object.entries(badges).filter(([, count]) => count > 0));
+}
+
+/** The next calendar appointment or board meeting that has not started yet. */
+export function nextAgendaItem(world = {}, now = Date.now()) {
+  const appointments = list(world.calendarEvents)
+    .filter(e => e.status !== 'cancelled')
+    .map(e => ({ id: e.id, title: e.title, startsAt: e.starts_at, kind: 'appointment', record: e }));
+  const meetings = list(world.meetings)
+    .filter(m => m.status === 'scheduled')
+    .map(m => ({ id: m.id, title: m.title, startsAt: m.start_at, kind: 'meeting', record: m }));
+  return [...appointments, ...meetings]
+    .filter(item => (toTime(item.startsAt) ?? -Infinity) > now)
+    .sort((a, b) => toTime(a.startsAt) - toTime(b.startsAt))[0] || null;
+}
+
+/** Weather from the live real-world signals, or null when none was recorded. */
+export function weatherSummary(world = {}) {
+  const signal = key => list(world.realWorldSignals).find(s => s.signal_key === key);
+  const temperature = signal('weather:temperature_c');
+  if (!temperature || !Number.isFinite(Number(temperature.value))) return null;
+  const condition = signal('weather:code')?.label?.replace(/^Weather in .*?: /, '') || '';
+  return { temperature: Math.round(Number(temperature.value)), condition, place: world.world?.region || '' };
+}
+
+/** Figures for the wealth widget: personal net worth and cash held by the companies. */
+export function wealthSummary(world = {}) {
+  const companyCash = list(world.companies).reduce((sum, c) => sum + (Number(c.cash) || 0), 0);
+  const netWorth = Number(world.personalNetWorth);
+  return { netWorth: Number.isFinite(netWorth) ? netWorth : null, companyCash };
+}
+
+/**
+ * Notifications shown on the lock screen and in the pull-down shade.
+ * Today these are incoming call invitations; later sources plug in here.
+ */
+export function phoneNotifications(world = {}, pendingInvites = []) {
+  const contacts = new Map(list(world.contacts).map(c => [c.id, c]));
+  return list(pendingInvites).map(invite => {
+    const contact = contacts.get(invite.contact_id);
+    return {
+      id: 'invite-' + invite.id,
+      app: 'phone',
+      title: contact?.name || invite.subject || 'Incoming call',
+      body: invite.preview || invite.subject || '',
+      at: invite.due_at || invite.created_at || null,
+      target: { page: 'phone' }
+    };
+  });
+}
+
+/** Moves an app to the front of the recent-apps list without duplicates. */
+export function rememberRecentApp(recents, appId, limit = MAX_RECENT_APPS) {
+  if (!appId || appId === 'home') return recents;
+  return [appId, ...recents.filter(id => id !== appId)].slice(0, limit);
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Short notification age like a phone shows it: "now", "5m", "2h", "3d". */
+export function shortAge(at, now = Date.now()) {
+  const time = toTime(at);
+  if (time === null) return '';
+  const age = Math.max(0, now - time);
+  if (age < MINUTE_MS) return 'now';
+  if (age < HOUR_MS) return Math.floor(age / MINUTE_MS) + 'm';
+  if (age < DAY_MS) return Math.floor(age / HOUR_MS) + 'h';
+  return Math.floor(age / DAY_MS) + 'd';
+}
+
+/**
+ * One line describing an app's current state, shown on its Recent apps card.
+ * Falls back to the app's own name when there is nothing specific to say.
+ */
+export function recentAppSummary(appId, world = {}, pendingInvites = []) {
+  const incomingTexts = list(world.messages)
+    .filter(m => m.direction === 'incoming' && m.channel !== 'email')
+    .sort((a, b) => (toTime(b.created_at) ?? 0) - (toTime(a.created_at) ?? 0));
+  switch (appId) {
+    case 'messages': return incomingTexts[0]?.body || '';
+    case 'mail': {
+      const unread = appBadges(world, pendingInvites).mail || 0;
+      return unread ? `${unread} unread` : 'No unread mail';
+    }
+    case 'approvals': {
+      const pending = appBadges(world, pendingInvites).approvals || 0;
+      return pending ? `${pending} waiting for your decision` : 'Nothing waiting';
+    }
+    case 'phone': return list(pendingInvites).length ? 'Incoming call waiting' : '';
+    default: return '';
+  }
+}

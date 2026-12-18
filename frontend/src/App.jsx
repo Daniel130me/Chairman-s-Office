@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Phone,PhoneOff,BriefcaseBusiness,Settings as SettingsIcon,Bell,Wifi,BatteryFull,Signal,ChevronLeft,ChevronRight,Mic,MicOff,Volume2,VolumeX,Moon,CloudSun,ArrowUpRight,LockKeyhole,Unlock,Grid3X3,ClipboardList,PhoneCall} from 'lucide-react';
+import {Phone,PhoneOff,Mic,MicOff,Volume2,VolumeX,ClipboardList} from 'lucide-react';
 import Vapi from '@vapi-ai/web';
 import {buildVapiCallConfig} from '../../lib/vapi-call-config.mjs';
 import {BUILT_VERSION,isStale,liveVersion} from '../../lib/app-version.mjs';
@@ -40,20 +40,35 @@ import {Operations} from './apps/operations/Operations.jsx';
 import {Philanthropy} from './apps/philanthropy/Philanthropy.jsx';
 import {Calls} from './apps/phone/Calls.jsx';
 import {Portfolio} from './apps/portfolio/Portfolio.jsx';
-import {apps} from './apps/registry.js';
 import {Security} from './apps/security/Security.jsx';
 import {Settings} from './apps/settings/Settings.jsx';
 import {Travel} from './apps/travel/Travel.jsx';
 import {Auth} from './auth/Auth.jsx';
 import {Onboarding} from './auth/Onboarding.jsx';
 import {Avatar} from './ui/Avatar.jsx';
-import {IconTile} from './ui/IconTile.jsx';
+import {AppDrawer} from './shell/AppDrawer.jsx';
+import {HomeScreen} from './shell/HomeScreen.jsx';
+import {LockScreen} from './shell/LockScreen.jsx';
+import {NavigationBar} from './shell/NavigationBar.jsx';
+import {NotificationSetupCard} from './shell/NotificationSetupCard.jsx';
+import {NotificationShade} from './shell/NotificationShade.jsx';
+import {RecentApps} from './shell/RecentApps.jsx';
+import {StatusBar} from './shell/StatusBar.jsx';
+import {isAppId} from './apps/registry.js';
+import {appBadges,nextAgendaItem,phoneNotifications,recentAppSummary,rememberRecentApp,wealthSummary,weatherSummary} from './shell/home-data.js';
+import shellStyles from './shell/shell.module.css';
+import {useDeviceStatus} from './shell/useDeviceStatus.js';
+import {useDrawnStatusBar} from './shell/useDrawnStatusBar.js';
+import {useSystemBack} from './shell/useSystemBack.js';
 import {dayLabel} from './ui/format.js';
 function App({}){
 const [user,setUser]=useState(null),[world,setWorld]=useState(null),[loading,setLoading]=useState(true),[page,setPage]=useState('home'),[stack,setStack]=useState([]),[locked,setLocked]=useState(false),[shade,setShade]=useState(false),[drawer,setDrawer]=useState(false),[detail,setDetail]=useState(null),[toast,setToast]=useState(''),[clock,setClock]=useState(new Date()),[incoming,setIncoming]=useState(null),[ringing,setRinging]=useState(false),[call,setCall]=useState(null),[transcript,setTranscript]=useState([]),[muted,setMuted]=useState(false),[speaker,setSpeaker]=useState(true),[targetEventId,setTargetEventId]=useState(null);
 const pwa=usePwa(),[bootError,setBootError]=useState(''),[syncError,setSyncError]=useState(''),[lastSync,setLastSync]=useState(null),[updateDismissed,setUpdateDismissed]=useState(false),[notificationSetup,setNotificationSetup]=useState(null),[notificationSetupBusy,setNotificationSetupBusy]=useState(false);
 const sessionEpoch=useRef(0),requestSeq=useRef(0),appliedSeq=useRef(0),pollBusy=useRef(false),sessionChannel=useRef(null),loggingOut=useRef(false),sessionUser=useRef(null),notificationSync=useRef(false);
 const checkpointRef=useRef({id:null,saved:0,task:null});
+// Phone shell state: recently opened apps, the Recent apps screen and the quiet-hours tile.
+const [recents,setRecents]=useState([]),[showRecents,setShowRecents]=useState(false),[quietSaving,setQuietSaving]=useState(false);
+const device=useDeviceStatus(),drawnStatusBar=useDrawnStatusBar();
 const vapiRef=useRef(null),transcriptRef=useRef([]),callRef=useRef(null),dialingRef=useRef(false),finishingRef=useRef(false),lastInvite=useRef(null),targetInvite=useRef(null),knownInviteIds=useRef(new Set()),toastTimer=useRef(null),callStartTimer=useRef(null),callOutcomeRef=useRef(null),callFailureReasonRef=useRef(''),callFailureRef=useRef(null),vapiCallIdRef=useRef(null),updatePendingRef=useRef(false),callConnectedRef=useRef(false);const notify=s=>{setToast(s);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),4500)};
 const reload=async()=>{
  const epoch=sessionEpoch.current,seq=++requestSeq.current;
@@ -135,9 +150,13 @@ useEffect(()=>{
   const timer=setInterval(()=>{if(document.visibilityState==='visible')void check(false);},600000);
   return()=>{stopped=true;document.removeEventListener('visibilitychange',onVisible);clearInterval(timer);};
 },[]);
-function go(dest,entry=null){setStack(s=>[...s,{page,detail}]);setPage(dest);setDetail(entry);setDrawer(false);setShade(false);clickTone()}
+function go(dest,entry=null){setStack(s=>[...s,{page,detail}]);setPage(dest);setDetail(entry);setDrawer(false);setShade(false);setShowRecents(false);if(isAppId(dest))setRecents(r=>rememberRecentApp(r,dest));clickTone()}
 function back(){setStack(s=>{const n=[...s],last=n.pop();if(last){setPage(last.page);setDetail(last.detail)}else{setPage('home');setDetail(null)}return n})}
-function home(){setPage('home');setStack([]);setDetail(null);setDrawer(false);setShade(false);}
+function home(){setPage('home');setStack([]);setDetail(null);setDrawer(false);setShade(false);setShowRecents(false);}
+// Back closes whatever sits on top first (shade, drawer, recent apps), then steps back through pages.
+function systemBack(){if(shade){setShade(false);return;}if(showRecents){setShowRecents(false);return;}if(drawer){setDrawer(false);return;}back();}
+async function toggleQuietHours(){if(quietSaving)return;setQuietSaving(true);try{await api('/settings',{method:'PUT',body:{quiet_enabled:!world?.settings?.quiet_enabled}});await reload();}catch(e){notify(e.message)}finally{setQuietSaving(false)}}
+function openNotification(notification){setShade(false);setLocked(false);go(notification.target.page,notification.target.detail||null);}
 async function logout(){if(loggingOut.current)return;loggingOut.current=true;try{
   try{const registration=await navigator.serviceWorker?.getRegistration();const sub=await registration?.pushManager?.getSubscription();if(sub){await api('/push/unsubscribe',{method:'POST',body:{endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe().catch(()=>{});}for(const n of await registration?.getNotifications?.()||[])n.close();}catch{}
   const result=await authClient.signOut();if(result.error)throw Error(result.error.message);
@@ -263,6 +282,7 @@ async function finishVoice(stop,status='completed',failureReason=''){
 }
 async function hangup(){await finishVoice(true);}
 useEffect(()=>{if(!call?.call?.id)return;const id=call.call.id;const save=()=>{if(callRef.current!==id)return;saveCallCheckpoint(id).catch(()=>{});};save();const timer=setInterval(save,15000);window.addEventListener('online',save);return()=>{clearInterval(timer);window.removeEventListener('online',save);};},[call?.call?.id]);
+useSystemBack({canGoBack:!locked&&(shade||drawer||showRecents||page!=='home'),onBack:systemBack,blocked:!!(call||incoming)});
 const currentContact=contact=>world?.contacts?.find(c=>c.id===contact);
 const pending=world?.invites?.filter(x=>liveInvite(x))||[];
 const chiefName=world?.contacts?.find(x=>x.title==='Chief of Staff')?.name||'Chief of Staff';
@@ -271,12 +291,17 @@ if(loading)return <div className="boot-screen"><div className="boot-mark">CO</di
 if(bootError&&!user)return <div className="boot-screen"><div className="boot-mark">CO</div><div className="boot-name">OFFICE CONNECTION</div><p role="alert">{bootError}</p><button className="primary-btn" onClick={boot}>Reconnect</button><p>Private data has not been loaded. Your session may still be valid.</p></div>;
 if(!user)return <Auth onAuth={()=>reload().then(()=>setLoading(false))} notify={notify}/>;
 if(!world)return <Onboarding user={user} onDone={()=>reload().then(()=>{setLocked(true);notify('Your executive world is ready.')})} notify={notify}/>;
+const notifications=phoneNotifications(world,pending),badges=appBadges(world,pending),dateLabel=dayLabel(clock),weather=weatherSummary(world);
+const onWallpaper=locked||page==='home';
+const quietHours={enabled:!!world.settings?.quiet_enabled,start:String(world.settings?.quiet_start||'').slice(0,5),end:String(world.settings?.quiet_end||'').slice(0,5),saving:quietSaving};
+const nextItem=nextAgendaItem(world,clock.getTime());
 return <div className={'phone-environment '+(world.settings?.theme==='light'?'light':'')}>
-<div className="wallpaper-glow"/><div className="phone-screen">
-<div className="statusbar" onClick={()=>setShade(v=>!v)}><span>{hour}</span><span className="status-right"><Signal size={15}/>{pwa.online?<Wifi size={15}/>:<span aria-label="Offline">Offline</span>}<BatteryFull size={18}/></span></div>{(!pwa.online||syncError)&&<div className="pwa-connection" role="status">{!pwa.online?'Offline · previously loaded records only':'Connection interrupted · '+syncError}{lastSync?' · Last sync '+new Date(lastSync).toLocaleTimeString():''}<button onClick={()=>reload().catch(()=>{})} disabled={!pwa.online}>Retry</button></div>}
-{locked?<div className="lock-screen" onClick={()=>setLocked(false)}><div className="lock-weather"><CloudSun size={20}/> <span>Executive Office</span></div><div className="lock-time">{hour}</div><div className="lock-date">{dayLabel(clock)}</div><div className="lock-notifications">{pending.slice(0,3).map(i=><div className="lock-alert" key={i.id}><Phone size={19}/><div><b>{i.subject}</b><small>{i.preview}</small></div></div>)}</div><div className="unlock-prompt"><Unlock size={19}/> Swipe up to enter your office</div></div>:
+<div className={'phone-screen'+(drawnStatusBar?'':' system-status-bar')+(onWallpaper?' '+shellStyles.wallpaper:'')}>
+{drawnStatusBar&&<StatusBar time={hour} network={device.network} battery={device.battery} onDark={onWallpaper} onOpenShade={()=>setShade(true)}/>}
+{(!pwa.online||syncError)&&<div className="pwa-connection" role="status">{!pwa.online?'Offline · showing what was last loaded':'Connection interrupted · '+syncError}{lastSync?' · Last sync '+new Date(lastSync).toLocaleTimeString():''}<button onClick={()=>reload().catch(()=>{})} disabled={!pwa.online}>Retry</button></div>}
+{locked?<LockScreen time={hour} dateLabel={dateLabel} weather={weather} notifications={notifications} now={clock.getTime()} onUnlock={()=>setLocked(false)} onOpenNotification={openNotification}/>:
 <>
-{page==='home'?<div className="homescreen"><div className="homescreen-top"><div className="weather-block"><CloudSun size={27}/><div><strong>{world.realWorldSignals?.find(s=>s.signal_key==='weather:temperature_c')?Math.round(Number(world.realWorldSignals.find(s=>s.signal_key==='weather:temperature_c').value))+'°C':'Office'}</strong><small>{world.realWorldSignals?.find(s=>s.signal_key==='weather:code')?.label?.replace(/^Weather in .*?: /,'')||world.world.region} · {world.realWorldSignals?.find(s=>s.signal_key==='weather:rain_probability')?Math.round(Number(world.realWorldSignals.find(s=>s.signal_key==='weather:rain_probability').value))+'% rain chance':''}</small></div></div><button className="lock-button" onClick={()=>setLocked(true)}><LockKeyhole size={18}/></button></div><div className="home-clock">{hour}</div><div className="home-date">{dayLabel(clock)}</div><button className="executive-widget" onClick={()=>go('assistant')}><div className="widget-upper"><div className="widget-mark"><BriefcaseBusiness size={19}/></div><span>CHAIRMAN'S BRIEFING</span><ArrowUpRight size={17}/></div><h3>{world.world.name}</h3><p>{world.threads?.filter(t=>t.status==='open').length||0} active matters · {pending.length} incoming invitations</p><span>View your executive briefing <ChevronRight size={15}/></span></button>{notificationSetup&&!notificationSetup.registered&&<div className="info-note notification-setup" role="status"><b>Incoming calls and executive alerts are not enabled on this phone.</b><p>{notificationSetup.permission==='denied'?'Allow notifications in your browser or installed-app settings, then refresh this screen.':notificationSetup.configured===false?'The notification service is not ready: '+(notificationSetup.configurationIssue||'server configuration unavailable'):notificationSetup.error||'Enable this device to receive incoming calls, messages and urgent business updates while the app is closed.'}</p><button className="primary-btn" disabled={notificationSetupBusy||notificationSetup.configured===false||notificationSetup.permission==='denied'} onClick={enableNotifications}>{notificationSetupBusy?'Enabling alerts…':'Enable calls and alerts'}</button></div>}<div className="home-apps">{apps.filter(a=>!['phone','messages','contacts','settings','assistant'].includes(a[0])).slice(0,8).map(a=><IconTile key={a[0]} id={a[0]} color={a[2]} onClick={()=>go(a[0])}/>)}</div><div className="dock"><IconTile id="phone" onClick={()=>go('phone')}/><IconTile id="messages" onClick={()=>go('messages')}/><IconTile id="contacts" onClick={()=>go('contacts')}/><IconTile id="assistant" label={chiefName} onClick={()=>go('assistant')}/></div><button className="appdrawer-trigger" onClick={()=>setDrawer(true)}><Grid3X3 size={17}/> All apps</button></div>:
+{page==='home'?<HomeScreen time={hour} dateLabel={dateLabel} weather={weather} wealth={wealthSummary(world)} nextItem={nextItem} badges={badges} chiefName={chiefName} onOpenApp={id=>go(id)} onOpenNext={()=>nextItem.kind==='meeting'?go('meeting',nextItem.record):go('calendar-event',{...nextItem.record,calendarType:'appointment',start_at:nextItem.record.starts_at})} onOpenDrawer={()=>setDrawer(true)} onOpenShade={()=>setShade(true)} notice={notificationSetup&&!notificationSetup.registered?<NotificationSetupCard setup={notificationSetup} busy={notificationSetupBusy} onEnable={enableNotifications}/>:null}/>:
 <div className="app-surface" key={page+String(detail?.id||'')}>
 {page==='phone'&&<Calls state={world} onBack={back} openContact={c=>go('contact',c)} onDial={dial} onMessage={c=>go('conversation',c)} onOpenGroup={c=>go('group-conversation',c)}/>}
 {page==='contacts'&&<Contacts state={world} onBack={back} openContact={c=>go('contact',c)}/>}
@@ -322,10 +347,11 @@ return <div className={'phone-environment '+(world.settings?.theme==='light'?'li
 {page==='matter'&&<Matter t={detail} state={world} onBack={back} onChange={reload} notify={notify}/>}
 {page==='settings'&&<Settings state={world} onBack={back} onChange={reload} notify={notify} onLogout={logout} pwa={pwa} onUpdate={updateApp} lastSync={lastSync}/>}
 </div>}
-<div className="navigation-bar"><button aria-label="Recent apps" onClick={()=>setDrawer(v=>!v)}><span className="nav-recents"/></button><button aria-label="Home" onClick={home}><span className="nav-home"/></button><button aria-label="Back" onClick={back}><ChevronLeft size={22}/></button></div>
+<NavigationBar onWallpaper={onWallpaper} onRecents={()=>{setDrawer(false);setShade(false);setShowRecents(v=>!v);}} onHome={home} onBack={systemBack}/>
 </>}
-{shade&&<div className="shade" onClick={()=>setShade(false)}><div className="shade-top"><span>{dayLabel(clock)}</span><button onClick={e=>{e.stopPropagation();setShade(false);go('settings')}}><SettingsIcon size={21}/></button></div><div className="quick-grid"><div><Wifi/> {pwa.online?'Connected':'Offline'}</div><div><Volume2/> Sound</div><div><Moon/> Focus</div><div><Bell/> Alerts</div></div><div className="shade-activity-link"><button onClick={e=>{e.stopPropagation();setShade(false);go('activity')}}><ClipboardList size={18}/> View full Activity timeline <ChevronRight size={17}/></button></div><h3>Notifications</h3>{pending.length?pending.map(i=><div className="notification-item" key={i.id}><PhoneCall size={19}/><div><strong>{i.subject}</strong><p>{i.preview}</p></div></div>):<p className="shade-empty">You're all caught up.</p>}</div>}
-{drawer&&<div className="app-drawer"><div className="drawer-handle" onClick={()=>setDrawer(false)}/><h2>Apps</h2><div className="drawer-grid">{apps.map(a=><IconTile key={a[0]} id={a[0]} color={a[2]} label={a[0]==='assistant'?chiefName:undefined} onClick={()=>go(a[0])}/>)}</div></div>}
+{shade&&<NotificationShade dateLabel={dateLabel} network={device.network} quietHours={quietHours} notifications={notifications} now={clock.getTime()} onClose={()=>setShade(false)} onOpenNotification={openNotification} onToggleQuietHours={toggleQuietHours} onLock={()=>{setShade(false);setLocked(true);}} onOpenSettings={()=>{setShade(false);setLocked(false);go('settings');}} onOpenHistory={()=>{setShade(false);setLocked(false);go('activity');}}/>}
+{drawer&&<AppDrawer badges={badges} chiefName={chiefName} onOpenApp={id=>go(id)} onClose={()=>setDrawer(false)}/>}
+{showRecents&&<RecentApps recents={recents} summaryFor={id=>recentAppSummary(id,world,pending)} onOpen={id=>go(id)} onCloseApp={id=>setRecents(r=>r.filter(x=>x!==id))} onCloseAll={()=>{setRecents([]);setShowRecents(false);}} onDismiss={()=>setShowRecents(false)}/>}
 {incoming&&!call&&pwa.online&&!syncError&&<div className="call-overlay incoming"><div className="call-top"><small>INCOMING EXECUTIVE CALL</small><span className="call-network">Chairman's Office · Secure line</span></div><div className="caller-ident"><div className="caller-rings"><Avatar name={currentContact(incoming.contact_id)?.name||'Executive'} size={112}/></div><h2>{currentContact(incoming.contact_id)?.name}</h2><p>{currentContact(incoming.contact_id)?.title}</p><small>{currentContact(incoming.contact_id)?.company}</small><div className="call-reason">{incoming.preview}</div></div><div className="call-actions"><button className="call-decline" onClick={decline}><PhoneOff/><span>Decline</span></button><button className="call-accept" onClick={answer}><Phone/><span>Answer</span></button></div></div>}
 {call&&<div className="call-overlay active-call"><div className="call-top"><small>{call.live?'CONNECTED':'EXECUTIVE LINE'}</small><span aria-live="polite">{call.live?'Live voice conversation':call.connectionStage?formatVapiStage(call.connectionStage):'Requesting microphone and starting live audio'}</span></div><div className="caller-ident"><Avatar name={call.contact.name} size={108}/><h2>{call.contact.name}</h2><p>{call.contact.title}</p><small>{call.contact.company}</small></div><div className="call-transcripts">{transcript.slice(-3).map((x,i)=><p key={i}><b>{x.role}:</b> {x.text}</p>)}</div><div className="incall-controls"><button onClick={()=>{vapiRef.current?.setMuted(!muted);setMuted(!muted)}}>{muted?<MicOff/>:<Mic/>}<span>Mute</span></button><button onClick={()=>{setSpeaker(!speaker);notify('Audio output is controlled by your device.')}}>{speaker?<Volume2/>:<VolumeX/>}<span>Speaker</span></button><button onClick={()=>notify('Call transcript is saved securely when the call ends.')}><ClipboardList/><span>Notes</span></button></div><button className="hangup" onClick={hangup}><PhoneOff size={27}/></button></div>}
 {pwa.update&&!updateDismissed&&!call&&!incoming&&page==='home'&&<div className="pwa-update-notice" role="status">Office update available<button onClick={updateApp}>Update</button><button onClick={()=>setUpdateDismissed(true)} aria-label="Dismiss update notice">Later</button></div>}{toast&&<div className="toast">{toast}</div>}

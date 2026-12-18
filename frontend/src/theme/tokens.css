@@ -1,0 +1,64 @@
+/* Design tokens for the phone. Every new component reads these instead of
+   hard-coding colours or sizes, so one change here restyles the whole phone.
+   Text never goes below --text-xs (12px). */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+:root{
+  /* Type */
+  --font-sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --text-xs:12px;
+  --text-sm:13px;
+  --text-md:15px;
+  --text-lg:17px;
+  --text-xl:22px;
+  --text-2xl:28px;
+  --text-clock-home:52px;
+  --text-clock-lock:92px;
+  --weight-light:300;
+  --weight-regular:400;
+  --weight-medium:500;
+  --weight-semibold:600;
+
+  /* Spacing (4px scale) */
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:20px;
+  --space-6:24px;
+  --space-8:32px;
+
+  /* Shape */
+  --radius-sm:12px;
+  --radius-md:16px;
+  --radius-lg:22px;
+  --radius-xl:28px;
+  --radius-app-icon:18px;
+  --radius-pill:999px;
+
+  /* Sizes */
+  --touch-target:44px;
+  --app-icon-size:56px;
+  --status-bar-height:36px;
+  --navigation-bar-height:48px;
+
+  /* Colour: shell surfaces sit on the wallpaper, so they are dark glass. */
+  --wallpaper:radial-gradient(circle at 78% 22%,#c98b5a 0,#7a4e58 18%,transparent 46%),
+              radial-gradient(circle at 12% 88%,#2f5c7a 0,transparent 50%),
+              linear-gradient(170deg,#1c2340 0%,#0e1326 60%,#090c18 100%);
+  --surface-glass:rgba(24,28,44,.78);
+  --surface-glass-strong:rgba(34,38,56,.94);
+  --surface-panel:#0b0e18;
+  --surface-tile:rgba(255,255,255,.12);
+  --text-on-dark:#ffffff;
+  --text-on-dark-muted:#c9ceda;
+  --text-on-dark-soft:#e4e7ef;
+  --accent:#3e7bfa;
+  --accent-soft:rgba(62,123,250,.18);
+  --accent-on-soft:#dce6ff;
+  --badge:#d92d20;
+  --positive:#3ddc97;
+  --attention:#f5c46b;
+  --danger:#d9534f;
+  --focus-ring:#8fb2ff;
+}

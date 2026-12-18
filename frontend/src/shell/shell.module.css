@@ -1,0 +1,102 @@
+/* Phone shell: status bar, lock screen, home screen, shade, recent apps, app
+   drawer and navigation bar. Values come from theme/tokens.css. */
+
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wallpaper{background:var(--wallpaper);color:var(--text-on-dark)}
+.focusable:focus-visible,.app:focus-visible,.navButton:focus-visible,.tile:focus-visible,.action:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+
+/* ---- Status bar ---- */
+.statusBar{flex-shrink:0;height:calc(var(--status-bar-height) + env(safe-area-inset-top,0px));box-sizing:border-box;padding:calc(10px + env(safe-area-inset-top,0px)) var(--space-5) 0;display:flex;justify-content:space-between;align-items:center;font-size:var(--text-sm);font-weight:var(--weight-semibold);color:var(--text-on-dark);background:transparent;border:0;width:100%;cursor:pointer;font-family:var(--font-sans)}
+.statusBarLight{color:#14161b}
+.statusLeft,.statusRight{display:flex;align-items:center;gap:6px}
+.batteryText{font-size:var(--text-xs)}
+
+/* ---- Lock screen ---- */
+.lock{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:none;user-select:none}
+.lockClockBlock{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);padding-top:var(--space-8)}
+.lockDate{font-size:var(--text-md);font-weight:var(--weight-medium);color:var(--text-on-dark-soft)}
+.lockClock{margin:0;font-size:var(--text-clock-lock);font-weight:var(--weight-light);letter-spacing:-4px;line-height:1}
+.lockWeather{font-size:var(--text-sm);color:var(--text-on-dark-muted)}
+.notificationStack{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:var(--space-2);padding:var(--space-3);overflow:hidden}
+.notification{display:flex;gap:var(--space-3);align-items:flex-start;width:100%;text-align:left;background:var(--surface-glass);border:0;border-radius:var(--radius-lg);padding:var(--space-3) 14px;color:var(--text-on-dark);font-family:var(--font-sans);cursor:pointer}
+.notificationText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.notificationHead{display:flex;justify-content:space-between;gap:var(--space-2);font-size:var(--text-xs);color:var(--text-on-dark-muted)}
+.notificationTitle{font-size:14px;font-weight:var(--weight-semibold)}
+.notificationBody{font-size:14px;line-height:1.35;color:var(--text-on-dark-soft);overflow-wrap:anywhere}
+.lockFooter{display:flex;justify-content:center;padding:var(--space-2) var(--space-6) var(--space-8)}
+.unlockButton{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);min-height:var(--touch-target);min-width:var(--touch-target);padding:var(--space-2) var(--space-4);border:0;background:transparent;color:var(--text-on-dark-soft);font-size:var(--text-sm);font-family:var(--font-sans);cursor:pointer}
+
+/* ---- Home screen ---- */
+.home{flex:1;min-height:0;display:flex;flex-direction:column;gap:18px;padding:18px var(--space-4) 0;overflow:hidden;touch-action:pan-x}
+.homeTop{display:flex;justify-content:space-between;align-items:flex-end;padding:0 6px}
+.homeClock{margin:0;font-size:var(--text-clock-home);font-weight:var(--weight-light);letter-spacing:-2px;line-height:1}
+.homeDate,.homeWeather{font-size:14px;color:var(--text-on-dark-soft)}
+.homeWeather{display:flex;align-items:center;gap:6px}
+.widgets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.widget{background:var(--surface-glass);border:0;border-radius:var(--radius-xl);padding:14px;text-align:left;color:var(--text-on-dark);display:flex;flex-direction:column;gap:var(--space-1);font-family:var(--font-sans);cursor:pointer;min-height:var(--touch-target)}
+.widgetLabel{font-size:var(--text-xs);color:var(--text-on-dark-muted)}
+.widgetFigure{font-size:var(--text-xl);font-weight:var(--weight-semibold);letter-spacing:-.5px}
+.widgetTitle{font-size:var(--text-md);font-weight:var(--weight-semibold);line-height:1.3}
+.widgetNote{font-size:var(--text-sm);color:var(--text-on-dark-soft)}
+.appGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px var(--space-2);padding-top:var(--space-2)}
+.app{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:transparent;color:var(--text-on-dark);font-size:var(--text-xs);font-weight:var(--weight-medium);font-family:var(--font-sans);text-shadow:0 1px 3px rgba(0,0,0,.55);cursor:pointer;min-width:0}
+.appLabel{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appIcon{width:var(--app-icon-size);height:var(--app-icon-size);border-radius:var(--radius-app-icon);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.badge{position:absolute;top:-4px;right:calc(50% - 34px);min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:var(--badge);color:#fff;font-size:var(--text-xs);font-weight:var(--weight-semibold);display:flex;align-items:center;justify-content:center;text-shadow:none}
+.homeSpacer{flex:1}
+.allApps{align-self:center;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 var(--space-4);border:0;border-radius:var(--radius-pill);background:var(--surface-tile);color:var(--text-on-dark);font-size:var(--text-sm);font-weight:var(--weight-semibold);font-family:var(--font-sans);cursor:pointer}
+.dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);padding:6px 0 var(--space-2)}
+
+/* ---- Navigation bar ---- */
+.navigationBar{flex-shrink:0;height:calc(var(--navigation-bar-height) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;display:flex;justify-content:space-around;align-items:center}
+.navigationOnWallpaper{background:transparent;color:var(--text-on-dark)}
+.navigationOnApp{background:#f6f6f8;color:#3a3d45;border-top:1px solid #ecedf1}
+.navButton{width:33%;height:var(--navigation-bar-height);display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:inherit;cursor:pointer}
+.homeGlyph{width:18px;height:18px;border:2px solid currentColor;border-radius:6px;box-sizing:border-box}
+
+/* ---- Pull-down shade ---- */
+.shade{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;background:var(--surface-panel);color:var(--text-on-dark);font-family:var(--font-sans);overflow:hidden}
+.shadeHeader{padding:var(--space-2) var(--space-5) 0;display:flex;justify-content:space-between;align-items:center}
+.shadeDate{margin:0;font-size:var(--text-md);font-weight:var(--weight-semibold)}
+.shadeHeaderActions{display:flex;align-items:center;gap:var(--space-1)}
+.textButton{min-height:var(--touch-target);padding:0 var(--space-2);border:0;background:transparent;color:var(--text-on-dark);font-size:var(--text-sm);font-weight:var(--weight-semibold);font-family:var(--font-sans);cursor:pointer}
+.iconButton{width:var(--touch-target);height:var(--touch-target);border:0;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tiles{padding:6px var(--space-5) 0;display:flex;justify-content:space-between;gap:var(--space-2)}
+.tile{width:48px;height:48px;border-radius:24px;border:0;background:var(--surface-tile);color:var(--text-on-dark);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tileOn{background:var(--accent)}
+.tileStatic{cursor:default}
+.shadeBanner{margin:10px var(--space-5) 0;display:flex;align-items:center;gap:10px;background:var(--accent-soft);color:var(--accent-on-soft);border-radius:var(--radius-md);padding:10px 14px;font-size:var(--text-sm)}
+.shadeList{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--space-2);padding:14px var(--space-3);overflow-y:auto}
+.shadeEmpty{margin:var(--space-6) 0;text-align:center;color:var(--text-on-dark-muted);font-size:var(--text-sm)}
+.historyLink{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:var(--touch-target);padding:0 14px;border:0;border-radius:var(--radius-md);background:var(--surface-tile);color:var(--text-on-dark);font-size:var(--text-sm);font-weight:var(--weight-semibold);font-family:var(--font-sans);cursor:pointer}
+
+/* ---- Recent apps ---- */
+.recents{position:absolute;inset:0;z-index:68;display:flex;flex-direction:column;background:#10131f;color:var(--text-on-dark);font-family:var(--font-sans)}
+.recentsTrack{flex:1;min-height:0;display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:var(--space-6) calc(50% - 118px) 0}
+.recentCard{flex-shrink:0;width:236px;display:flex;flex-direction:column;gap:var(--space-2);scroll-snap-align:center}
+.recentLabel{display:flex;align-items:center;justify-content:center;gap:var(--space-2);font-size:var(--text-sm);font-weight:var(--weight-semibold)}
+.recentPreview{flex:1;max-height:470px;border:0;border-radius:26px;background:#f6f6f8;color:#14161b;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;padding:18px 14px;text-align:left;font-family:var(--font-sans);cursor:pointer}
+.recentPreviewTitle{font-size:18px;font-weight:var(--weight-semibold)}
+.recentPreviewLine{font-size:var(--text-sm);color:#4a4f5a;line-height:1.4}
+.recentClose{align-self:center;min-height:36px;padding:0 var(--space-4);border:0;border-radius:var(--radius-pill);background:rgba(255,255,255,.12);color:#fff;font-size:var(--text-sm);font-family:var(--font-sans);cursor:pointer}
+.recentsEmpty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--text-on-dark-muted);font-size:var(--text-md)}
+.recentsFooter{display:flex;justify-content:center;padding:var(--space-4) 0}
+.pillButton{min-height:var(--touch-target);padding:0 var(--space-6);border:0;border-radius:var(--radius-pill);background:rgba(255,255,255,.12);color:#fff;font-size:14px;font-weight:var(--weight-semibold);font-family:var(--font-sans);cursor:pointer}
+
+/* ---- App drawer ---- */
+.drawer{position:absolute;inset:0;z-index:66;display:flex;flex-direction:column;background:rgba(9,12,24,.9);backdrop-filter:blur(18px);color:var(--text-on-dark);font-family:var(--font-sans)}
+.drawerHeader{display:flex;justify-content:space-between;align-items:center;padding:var(--space-4) var(--space-5) var(--space-2)}
+.drawerTitle{margin:0;font-size:var(--text-xl);font-weight:var(--weight-semibold)}
+.drawerSearch{margin:0 var(--space-4) var(--space-3);display:flex;align-items:center;gap:var(--space-2);min-height:var(--touch-target);padding:0 14px;border-radius:var(--radius-md);background:var(--surface-tile);color:var(--text-on-dark-muted)}
+.drawerSearch input{flex:1;min-width:0;border:0;background:transparent;color:var(--text-on-dark);font-size:var(--text-md);font-family:var(--font-sans)}
+.drawerGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:22px var(--space-2);padding:var(--space-2) var(--space-4) var(--space-6)}
+
+@media (prefers-reduced-motion:no-preference){
+  .shade,.drawer,.recents{animation:shellEnter .18s ease-out}
+  @keyframes shellEnter{from{opacity:0;transform:translateY(-8px)}}
+}
+
+/* ---- Notification setup card (home screen) ---- */
+.setupCard{display:flex;flex-direction:column;gap:6px;background:var(--surface-glass);border-radius:var(--radius-lg);padding:14px}
+.setupButton{align-self:flex-start;min-height:var(--touch-target);padding:0 var(--space-4);border:0;border-radius:var(--radius-pill);background:var(--accent);color:#fff;font-size:var(--text-sm);font-weight:var(--weight-semibold);font-family:var(--font-sans);cursor:pointer}
+.setupButton:disabled{opacity:.55;cursor:not-allowed}
