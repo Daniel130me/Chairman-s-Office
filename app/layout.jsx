@@ -1,7 +1,7 @@
 import '../frontend/src/theme/tokens.css';
 import '../frontend/src/style.css';
 export const metadata = {
-  title: "Chairman's Office", description: 'Your private fictional executive world',
+  title: "Chairman's Office", description: 'Your private executive office',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: "Chairman's Office" },
   icons: { icon: '/icon-192.png', apple: '/apple-touch-icon.png' }

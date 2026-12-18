@@ -60,6 +60,8 @@ import shellStyles from './shell/shell.module.css';
 import {useDeviceStatus} from './shell/useDeviceStatus.js';
 import {useDrawnStatusBar} from './shell/useDrawnStatusBar.js';
 import {useSystemBack} from './shell/useSystemBack.js';
+import {SheetHost} from './ui/sheet/SheetHost.jsx';
+import {SheetProvider,useSheetController} from './ui/sheet/useSheet.js';
 import {dayLabel} from './ui/format.js';
 function App({}){
 const [user,setUser]=useState(null),[world,setWorld]=useState(null),[loading,setLoading]=useState(true),[page,setPage]=useState('home'),[stack,setStack]=useState([]),[locked,setLocked]=useState(false),[shade,setShade]=useState(false),[drawer,setDrawer]=useState(false),[detail,setDetail]=useState(null),[toast,setToast]=useState(''),[clock,setClock]=useState(new Date()),[incoming,setIncoming]=useState(null),[ringing,setRinging]=useState(false),[call,setCall]=useState(null),[transcript,setTranscript]=useState([]),[muted,setMuted]=useState(false),[speaker,setSpeaker]=useState(true),[targetEventId,setTargetEventId]=useState(null);
@@ -68,7 +70,7 @@ const sessionEpoch=useRef(0),requestSeq=useRef(0),appliedSeq=useRef(0),pollBusy=
 const checkpointRef=useRef({id:null,saved:0,task:null});
 // Phone shell state: recently opened apps, the Recent apps screen and the quiet-hours tile.
 const [recents,setRecents]=useState([]),[showRecents,setShowRecents]=useState(false),[quietSaving,setQuietSaving]=useState(false);
-const device=useDeviceStatus(),drawnStatusBar=useDrawnStatusBar();
+const device=useDeviceStatus(),drawnStatusBar=useDrawnStatusBar(),sheet=useSheetController();
 const vapiRef=useRef(null),transcriptRef=useRef([]),callRef=useRef(null),dialingRef=useRef(false),finishingRef=useRef(false),lastInvite=useRef(null),targetInvite=useRef(null),knownInviteIds=useRef(new Set()),toastTimer=useRef(null),callStartTimer=useRef(null),callOutcomeRef=useRef(null),callFailureReasonRef=useRef(''),callFailureRef=useRef(null),vapiCallIdRef=useRef(null),updatePendingRef=useRef(false),callConnectedRef=useRef(false);const notify=s=>{setToast(s);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),4500)};
 const reload=async()=>{
  const epoch=sessionEpoch.current,seq=++requestSeq.current;
@@ -112,7 +114,7 @@ async function enableNotifications(){
 function clearSession(){sessionEpoch.current++;sessionUser.current=null;stopRing();clearTimeout(callStartTimer.current);callStartTimer.current=null;callConnectedRef.current=false;callOutcomeRef.current=null;callFailureReasonRef.current='';callRef.current=null;try{vapiRef.current?.stop();}catch{}vapiRef.current=null;setCall(null);setIncoming(null);setRinging(false);transcriptRef.current=[];setTranscript([]);lastInvite.current=null;targetInvite.current=null;setTargetEventId(null);setUser(null);setWorld(null);setLastSync(null);setSyncError('');home();}
 async function boot(){setLoading(true);setBootError('');try{await reload();}catch(e){if(e.status!==401&&e.status!==403)setBootError(e.message);}finally{setLoading(false);}}
 useEffect(()=>{if(!pwa.update)setUpdateDismissed(false);},[pwa.update]);
-function updateApp(){if(callRef.current||dialingRef.current||incoming||page==='meeting'){notify('Finish your call or leave the boardroom before updating.');return;}if(window.confirm('Save any unfinished work first. Updating reloads your executive phone. Continue?'))pwa.applyUpdate();}
+function updateApp(){if(callRef.current||dialingRef.current||incoming||page==='meeting'){notify('Finish your call or leave the boardroom before updating.');return;}sheet.confirm({title:'Update your phone?',message:'Save any unfinished work first. Updating reloads your phone.',confirmLabel:'Update now'}).then(ok=>{if(ok)pwa.applyUpdate();});}
 useEffect(()=>{const url=new URL(window.location.href);const intent=notificationIntent({inviteId:url.searchParams.get('invite'),eventId:url.searchParams.get('event'),target:url.searchParams.get('app')});targetInvite.current=intent.inviteId;if(intent.eventId){setTargetEventId(intent.eventId);setPage(intent.target);}else if(url.searchParams.has('app'))setPage(intent.target);if(url.searchParams.has('invite')||url.searchParams.has('event')||url.searchParams.has('app')){for(const key of ['invite','event','app'])url.searchParams.delete(key);window.history.replaceState(null,'',url.pathname+url.search+url.hash);}
  if('BroadcastChannel' in window){const channel=new BroadcastChannel('co-session');sessionChannel.current=channel;channel.onmessage=e=>{if(e.data?.type==='SIGNED_OUT'){clearSession();setBootError('');setLoading(false);}};return()=>{channel.close();sessionChannel.current=null;};}
 },[]);
@@ -154,7 +156,7 @@ function go(dest,entry=null){setStack(s=>[...s,{page,detail}]);setPage(dest);set
 function back(){setStack(s=>{const n=[...s],last=n.pop();if(last){setPage(last.page);setDetail(last.detail)}else{setPage('home');setDetail(null)}return n})}
 function home(){setPage('home');setStack([]);setDetail(null);setDrawer(false);setShade(false);setShowRecents(false);}
 // Back closes whatever sits on top first (shade, drawer, recent apps), then steps back through pages.
-function systemBack(){if(shade){setShade(false);return;}if(showRecents){setShowRecents(false);return;}if(drawer){setDrawer(false);return;}back();}
+function systemBack(){if(sheet.request){sheet.cancel();return;}if(shade){setShade(false);return;}if(showRecents){setShowRecents(false);return;}if(drawer){setDrawer(false);return;}back();}
 async function toggleQuietHours(){if(quietSaving)return;setQuietSaving(true);try{await api('/settings',{method:'PUT',body:{quiet_enabled:!world?.settings?.quiet_enabled}});await reload();}catch(e){notify(e.message)}finally{setQuietSaving(false)}}
 function openNotification(notification){setShade(false);setLocked(false);go(notification.target.page,notification.target.detail||null);}
 async function logout(){if(loggingOut.current)return;loggingOut.current=true;try{
@@ -282,7 +284,7 @@ async function finishVoice(stop,status='completed',failureReason=''){
 }
 async function hangup(){await finishVoice(true);}
 useEffect(()=>{if(!call?.call?.id)return;const id=call.call.id;const save=()=>{if(callRef.current!==id)return;saveCallCheckpoint(id).catch(()=>{});};save();const timer=setInterval(save,15000);window.addEventListener('online',save);return()=>{clearInterval(timer);window.removeEventListener('online',save);};},[call?.call?.id]);
-useSystemBack({canGoBack:!locked&&(shade||drawer||showRecents||page!=='home'),onBack:systemBack,blocked:!!(call||incoming)});
+useSystemBack({canGoBack:!!sheet.request||(!locked&&(shade||drawer||showRecents||page!=='home')),onBack:systemBack,blocked:!!(call||incoming)});
 const currentContact=contact=>world?.contacts?.find(c=>c.id===contact);
 const pending=world?.invites?.filter(x=>liveInvite(x))||[];
 const chiefName=world?.contacts?.find(x=>x.title==='Chief of Staff')?.name||'Chief of Staff';
@@ -295,7 +297,7 @@ const notifications=phoneNotifications(world,pending),badges=appBadges(world,pen
 const onWallpaper=locked||page==='home';
 const quietHours={enabled:!!world.settings?.quiet_enabled,start:String(world.settings?.quiet_start||'').slice(0,5),end:String(world.settings?.quiet_end||'').slice(0,5),saving:quietSaving};
 const nextItem=nextAgendaItem(world,clock.getTime());
-return <div className={'phone-environment '+(world.settings?.theme==='light'?'light':'')}>
+return <SheetProvider value={sheet}><div className={'phone-environment '+(world.settings?.theme==='light'?'light':'')}>
 <div className={'phone-screen'+(drawnStatusBar?'':' system-status-bar')+(onWallpaper?' '+shellStyles.wallpaper:'')}>
 {drawnStatusBar&&<StatusBar time={hour} network={device.network} battery={device.battery} onDark={onWallpaper} onOpenShade={()=>setShade(true)}/>}
 {(!pwa.online||syncError)&&<div className="pwa-connection" role="status">{!pwa.online?'Offline · showing what was last loaded':'Connection interrupted · '+syncError}{lastSync?' · Last sync '+new Date(lastSync).toLocaleTimeString():''}<button onClick={()=>reload().catch(()=>{})} disabled={!pwa.online}>Retry</button></div>}
@@ -354,7 +356,7 @@ return <div className={'phone-environment '+(world.settings?.theme==='light'?'li
 {showRecents&&<RecentApps recents={recents} summaryFor={id=>recentAppSummary(id,world,pending)} onOpen={id=>go(id)} onCloseApp={id=>setRecents(r=>r.filter(x=>x!==id))} onCloseAll={()=>{setRecents([]);setShowRecents(false);}} onDismiss={()=>setShowRecents(false)}/>}
 {incoming&&!call&&pwa.online&&!syncError&&<div className="call-overlay incoming"><div className="call-top"><small>INCOMING EXECUTIVE CALL</small><span className="call-network">Chairman's Office · Secure line</span></div><div className="caller-ident"><div className="caller-rings"><Avatar name={currentContact(incoming.contact_id)?.name||'Executive'} size={112}/></div><h2>{currentContact(incoming.contact_id)?.name}</h2><p>{currentContact(incoming.contact_id)?.title}</p><small>{currentContact(incoming.contact_id)?.company}</small><div className="call-reason">{incoming.preview}</div></div><div className="call-actions"><button className="call-decline" onClick={decline}><PhoneOff/><span>Decline</span></button><button className="call-accept" onClick={answer}><Phone/><span>Answer</span></button></div></div>}
 {call&&<div className="call-overlay active-call"><div className="call-top"><small>{call.live?'CONNECTED':'EXECUTIVE LINE'}</small><span aria-live="polite">{call.live?'Live voice conversation':call.connectionStage?formatVapiStage(call.connectionStage):'Requesting microphone and starting live audio'}</span></div><div className="caller-ident"><Avatar name={call.contact.name} size={108}/><h2>{call.contact.name}</h2><p>{call.contact.title}</p><small>{call.contact.company}</small></div><div className="call-transcripts">{transcript.slice(-3).map((x,i)=><p key={i}><b>{x.role}:</b> {x.text}</p>)}</div><div className="incall-controls"><button onClick={()=>{vapiRef.current?.setMuted(!muted);setMuted(!muted)}}>{muted?<MicOff/>:<Mic/>}<span>Mute</span></button><button onClick={()=>{setSpeaker(!speaker);notify('Audio output is controlled by your device.')}}>{speaker?<Volume2/>:<VolumeX/>}<span>Speaker</span></button><button onClick={()=>notify('Call transcript is saved securely when the call ends.')}><ClipboardList/><span>Notes</span></button></div><button className="hangup" onClick={hangup}><PhoneOff size={27}/></button></div>}
-{pwa.update&&!updateDismissed&&!call&&!incoming&&page==='home'&&<div className="pwa-update-notice" role="status">Office update available<button onClick={updateApp}>Update</button><button onClick={()=>setUpdateDismissed(true)} aria-label="Dismiss update notice">Later</button></div>}{toast&&<div className="toast">{toast}</div>}
-</div></div>;
+{pwa.update&&!updateDismissed&&!call&&!incoming&&page==='home'&&<div className="pwa-update-notice" role="status">Office update available<button onClick={updateApp}>Update</button><button onClick={()=>setUpdateDismissed(true)} aria-label="Dismiss update notice">Later</button></div>}<SheetHost controller={sheet}/>{toast&&<div className="toast">{toast}</div>}
+</div></div></SheetProvider>;
 }
 export default App;

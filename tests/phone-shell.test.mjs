@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appBadges, nextAgendaItem, weatherSummary, wealthSummary, phoneNotifications,
-  rememberRecentApp, shortAge, recentAppSummary, HOME_APPS, DOCK_APPS, MAX_RECENT_APPS
+  rememberRecentApp, shortAge, recentAppSummary, agendaTimeLabel, HOME_APPS, DOCK_APPS, MAX_RECENT_APPS
 } from '../frontend/src/shell/home-data.js';
 
 const NOW = Date.parse('2026-12-18T21:47:00Z');
@@ -106,4 +106,12 @@ test('recent-app cards describe what is waiting', () => {
 test('home screen and dock never show the same app twice', () => {
   const all = [...HOME_APPS, ...DOCK_APPS];
   assert.equal(new Set(all).size, all.length);
+});
+
+test('agenda times say today or tomorrow on a 24-hour clock', () => {
+  const base = new Date(2026, 11, 18, 21, 47).getTime(); // local time, so the test holds in any zone
+  assert.equal(agendaTimeLabel(new Date(2026, 11, 18, 23, 5).toISOString(), base, 'en-GB'), 'Today 23:05');
+  assert.equal(agendaTimeLabel(new Date(2026, 11, 19, 10, 0).toISOString(), base, 'en-GB'), 'Tomorrow 10:00');
+  assert.equal(agendaTimeLabel(new Date(2026, 11, 22, 9, 30).toISOString(), base, 'en-GB'), '22 Dec 09:30');
+  assert.equal(agendaTimeLabel(null, base), '');
 });

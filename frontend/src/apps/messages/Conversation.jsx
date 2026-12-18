@@ -3,7 +3,8 @@ import RichText from '../../RichText.jsx';
 import {Phone,ChevronLeft,Send,Mic,MicOff,CheckCheck,Trash2} from 'lucide-react';
 import {api,shortTime} from '../../api.js';
 import {Avatar} from '../../ui/Avatar.jsx';
-export function Conversation({state,contact,onBack,onCall,onSent,notify}){
+import {useSheet} from '../../ui/sheet/useSheet.js';
+export function Conversation({state,contact,onBack,onCall,onSent,notify}){const {confirm}=useSheet();
  const [text,setText]=useState(''),[busy,setBusy]=useState(false),[sourceCallId,setSourceCallId]=useState(contact.missedCallId||null);
  const [recording,setRecording]=useState(false),[draft,setDraft]=useState(null),[draftUrl,setDraftUrl]=useState(null);
  const end=useRef(),recorder=useRef(null),stream=useRef(null),timer=useRef(null),disposed=useRef(false),starting=useRef(false);
@@ -15,7 +16,7 @@ export function Conversation({state,contact,onBack,onCall,onSent,notify}){
  async function beginRecording(){
   if(recording||busy||draft||starting.current)return;
   if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){notify('Voice recording is not supported by this browser.');return;}
-  if(!window.confirm('Record a voice message? When you send it, the audio will be stored privately and processed by our speech-to-text provider. You can review or discard the recording before sending.'))return;
+  if(!(await confirm({title:'Record a voice message?',message:'When you send it, the audio will be stored privately and processed by our speech-to-text provider. You can review or discard the recording before sending.',confirmLabel:'Record'})))return;
   starting.current=true;
   try{
    const mic=await navigator.mediaDevices.getUserMedia({audio:true});if(disposed.current){mic.getTracks().forEach(t=>t.stop());return;}stream.current=mic;

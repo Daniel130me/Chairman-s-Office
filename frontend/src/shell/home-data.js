@@ -125,3 +125,19 @@ export function recentAppSummary(appId, world = {}, pendingInvites = []) {
     default: return '';
   }
 }
+
+/**
+ * When an agenda item starts, phone style: "Today 14:00", "Tomorrow 10:00" or "22 Dec 10:00".
+ * Uses the same 24-hour clock as the status bar.
+ */
+export function agendaTimeLabel(startsAt, now = Date.now(), locale = undefined) {
+  const time = toTime(startsAt);
+  if (time === null) return '';
+  const start = new Date(time), today = new Date(now);
+  const clock = start.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit', hour12: false});
+  const dayStart = date => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((dayStart(start) - dayStart(today)) / DAY_MS);
+  if (days === 0) return 'Today ' + clock;
+  if (days === 1) return 'Tomorrow ' + clock;
+  return start.toLocaleDateString(locale, {day: 'numeric', month: 'short'}) + ' ' + clock;
+}

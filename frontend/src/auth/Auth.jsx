@@ -91,6 +91,5 @@ export function Auth({onAuth,notify}){
     {mode==='register'&&<button className="switch-auth" onClick={()=>{setMode('login');setNotice('')}}>Already have an account? Sign in</button>}
     {(mode==='verify'||mode==='reset')&&<><button type="button" className="switch-auth" disabled={busy} onClick={resendCode}>Resend code</button><button type="button" className="switch-auth" onClick={()=>{setMode('login');setOtp('');setNotice('')}}>Return to sign in</button></>}
     {mode==='forgot'&&<button type="button" className="switch-auth" onClick={()=>{setMode('login');setNotice('')}}>Return to sign in</button>}
-    <small>All people, institutions and financial events in this experience are fictional.</small>
   </div></div>;
 }

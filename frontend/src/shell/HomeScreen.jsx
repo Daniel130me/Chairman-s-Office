@@ -1,7 +1,7 @@
 import {CloudSun,ChevronUp} from 'lucide-react';
-import {usd,shortDate,shortTime} from '../api.js';
+import {usd} from '../api.js';
 import {AppIcon} from './AppIcon.jsx';
-import {HOME_APPS,DOCK_APPS} from './home-data.js';
+import {HOME_APPS,DOCK_APPS,agendaTimeLabel} from './home-data.js';
 import {useVerticalSwipe} from './useSwipe.js';
 import styles from './shell.module.css';
 
@@ -27,7 +27,7 @@ export function HomeScreen({time,dateLabel,weather,wealth,nextItem,badges,chiefN
         <span className={styles.widgetNote}>Companies hold {usd(wealth.companyCash)}</span>
       </button>
       <button type="button" className={styles.widget} onClick={nextItem?onOpenNext:()=>onOpenApp('calendar')}>
-        <span className={styles.widgetLabel}>{nextItem?`Next · ${shortDate(nextItem.startsAt)} ${shortTime(nextItem.startsAt)}`:'Calendar'}</span>
+        <span className={styles.widgetLabel}>{nextItem?'Next · '+agendaTimeLabel(nextItem.startsAt):'Calendar'}</span>
         <span className={styles.widgetTitle}>{nextItem?nextItem.title:'Nothing scheduled'}</span>
       </button>
     </div>
