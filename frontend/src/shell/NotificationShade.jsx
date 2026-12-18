@@ -20,7 +20,7 @@ export function NotificationShade({dateLabel,network,quietHours,notifications,no
       <button type="button" className={styles.tile+(quietHours.enabled?' '+styles.tileOn:'')} aria-pressed={quietHours.enabled} aria-label="Quiet hours" onClick={onToggleQuietHours} disabled={quietHours.saving}><Moon size={20}/></button>
       <button type="button" className={styles.tile} aria-label="Lock phone" onClick={onLock}><LockKeyhole size={20}/></button>
     </div>
-    {quietHours.enabled&&<div className={styles.shadeBanner}><Moon size={18} aria-hidden="true"/><span>Quiet hours {quietHours.start}–{quietHours.end}. Unscheduled calls wait until they end.</span></div>}
+    {quietHours.enabled&&<div className={styles.shadeBanner}><Moon size={18} aria-hidden="true"/><span>{quietHours.start&&quietHours.end?`Quiet hours ${quietHours.start}–${quietHours.end}. `:'Quiet hours are on. '}Unscheduled calls wait until they end.</span></div>}
     <div className={styles.shadeList}>
       {notifications.length?notifications.map(n=><NotificationCard key={n.id} notification={n} now={now} onOpen={onOpenNotification}/>):<p className={styles.shadeEmpty}>No new notifications</p>}
       <button type="button" className={styles.historyLink} onClick={onOpenHistory}>Notification history<ChevronRight size={18} aria-hidden="true"/></button>
