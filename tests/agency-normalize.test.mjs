@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeAgencyDecision, parseAgencyDecision} from '../lib/character-agency-rules.mjs';
+
+const ids = {grace: '11111111-1111-4111-8111-111111111111', daniel: '22222222-2222-4222-8222-222222222222', co: '33333333-3333-4333-8333-333333333333', src: '44444444-4444-4444-8444-444444444444'};
+const scope = {
+  actorId: ids.grace,
+  contactIds: [ids.grace, ids.daniel],
+  contacts: [{id: ids.grace, name: 'Grace Okafor', title: 'Group Human Resources Director', kind: 'internal'}, {id: ids.daniel, name: 'Daniel Mercer', title: 'Group CFO', kind: 'internal'}],
+  companies: [{id: ids.co, name: 'Node 71 Technology Limited'}],
+  companyIds: [ids.co],
+  evidenceIds: [ids.src],
+  employees: [], contracts: [], allowGroupReview: false
+};
+const decide = raw => parseAgencyDecision(normalizeAgencyDecision(raw, scope), scope);
+
+test('a missing or invented evidence id becomes the one permitted id', () => {
+  const out = decide({choice: 'inaction', actionType: 'none', title: 'Nothing needed', reason: 'All in order.', evidenceIds: ['made-up'], payload: {}});
+  assert.deepEqual(out && out.evidenceIds, [ids.src]);
+  assert.ok(decide({choice: 'inaction', actionType: 'none', title: 'Nothing', reason: 'Fine.'}));
+});
+
+test('names resolve to ids only when they match exactly one person or company', () => {
+  const out = decide({choice: 'consult', actionType: 'communicate', title: 'Check payroll', reason: 'Need figures.', payload: {recipientId: 'Daniel Mercer', body: 'Can you share the payroll figures?', channel: 'text'}});
+  assert.equal(out.payload.recipientId, ids.daniel);
+  assert.equal(decide({choice: 'consult', actionType: 'communicate', title: 'x', reason: 'y', payload: {recipientId: 'Someone Else', body: 'Hi'}}), null);
+  const escalate = decide({choice: 'escalate', actionType: 'communicate', title: 'Raise it', reason: 'He should know.', payload: {recipientId: 'The Chairman', body: 'A word on reviews.'}});
+  assert.equal(escalate.payload.recipientId, 'chairman');
+});
+
+test('a no-action choice gets the matching action type; act with no action becomes inaction', () => {
+  assert.equal(decide({choice: 'refuse', actionType: 'assign-task', title: 'No', reason: 'Not my call.', payload: {}}).actionType, 'none');
+  assert.equal(decide({choice: 'act', actionType: 'none', title: 'Hold', reason: 'Nothing to do.'}).choice, 'inaction');
+});
+
+test('a missing title is taken from the reason, but real gaps still fail', () => {
+  assert.equal(decide({choice: 'defer', actionType: 'none', reason: 'Waiting for the CFO. Then decide.'}).title, 'Waiting for the CFO');
+  assert.equal(decide({choice: 'act', actionType: 'expense', title: 'Buy', reason: 'Need it.', payload: {companyId: 'Unknown Co', amount: '100', description: 'x'}}), null);
+  assert.equal(decide({choice: 'delegate', actionType: 'communicate', title: 't', reason: 'r', payload: {recipientId: ids.daniel, body: 'b'}}), null);
+});
