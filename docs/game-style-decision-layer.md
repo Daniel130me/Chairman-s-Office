@@ -68,3 +68,11 @@ junior staff, resign or rebel, so there is a reason to hire and fire.
 `autonomous_ai_usage` records every autonomous provider attempt per stage and day.
 Each stage of this plan is judged by attempts per day before and after, with the
 world still producing events the Chairman notices.
+
+## Stage 2 status (engine revision 38)
+
+Implemented in `lib/character-drives-rules.mjs` (pure scoring) and `lib/character-drives.mjs`
+(engine stage `character-drives`, before `character-agency`). One grouped query per pass; no AI
+call unless an option clears its threshold, at most one reaction per pass, none at night.
+Escalation: raise-concern / ask-for-raise -> look-elsewhere -> resign (resign needs earlier
+warning signs and 30 days' tenure). Snapshot table: `character_drive_state`.
