@@ -99,6 +99,11 @@ const evidence=(value,limit)=>{const text=JSON.stringify(value??null);return lim
 // what the free and rate-limited providers accept (Groq HTTP 413), so replies failed.
 const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:1800};
 
+/** "Tuesday 29 December, 10:00" in the world's own timezone, the way people say times. */
+function localWhen(value,timezone){
+  try{return new Intl.DateTimeFormat('en-GB',{timeZone:timezone||'UTC',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(value));}
+  catch{return new Date(value).toISOString();}
+}
 async function characterPrompt(user,contact,history,world,{voice=false}={}){
   const cap=key=>PROMPT_LIMITS[key];
   // Independent reads run in parallel so call start-up and replies are not slowed down.
@@ -130,7 +135,7 @@ async function characterPrompt(user,contact,history,world,{voice=false}={}){
     'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter fictional ledgers without a recorded action.',
     handoffs,
     standingOrdersText(intelligence.standingOrders),
-    upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (booked, authoritative; times are UTC): '+evidence(upcomingMeetings,600)+'.':'',
+    upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (booked, authoritative; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>({title:m.title,when:localWhen(m.start_at,world.timezone)})),600)+'.':'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
     'Recent exchange: '+history.map(m=>m.direction+': '+m.body).join(' | ').slice(-3500)+'.',
     voice?'':grounding,
