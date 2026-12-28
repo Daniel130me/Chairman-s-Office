@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compactDecisionContext} from '../lib/character-agency.mjs';
+import {compactCharacterContext as compactDecisionContext} from '../lib/prompt-compaction.mjs';
 
 test('decision prompts carry substance, not bookkeeping, and stay small', () => {
   const memory = {memory_type: 'observation', epistemic_status: 'confirmed', sensitivity: 'internal', content: 'The Chairman missed my briefing.', confidence: 0.9, importance: 7, occurred_at: '2026-12-28', source_character_name: 'Amara', source_character_kind: 'internal', access_scope: 'private'};
