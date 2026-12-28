@@ -101,7 +101,6 @@ export function Inventory({ state, onBack, onChange, notify }) {
       <AppHeader
         title="Inventory & Procurement"
         back={onBack}
-        subtitle="Orders · stock · supplier payables"
       />
       <AdvancedOperations state={state} onChange={onChange} notify={notify} section="inventory" />
       <SupplierRfq state={state} onChange={onChange} notify={notify} />
@@ -294,7 +293,7 @@ export function Inventory({ state, onBack, onChange, notify }) {
                     Supplier quote · {n.status} · {n.supplier_name}
                   </p>
                   {n.decision && <RichText text={n.decision.decision + ': ' + n.decision.reason} />}
-                  {n.delivery_due_at && <p>Modeled delivery: {shortDate(n.delivery_due_at)}</p>}
+                  {n.delivery_due_at && <p>Expected delivery: {shortDate(n.delivery_due_at)}</p>}
                 </div>
               ))}
             <p>
@@ -365,10 +364,6 @@ export function Inventory({ state, onBack, onChange, notify }) {
             <strong>{usd(t.amount)}</strong>
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        Receiving goods increases inventory and supplier payables. Payments reduce the actual unpaid balance.
-        Cash sales record revenue and the cost of stock sold.
       </div>
     </>
   );

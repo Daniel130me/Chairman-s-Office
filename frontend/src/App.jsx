@@ -65,6 +65,7 @@ import {
   phoneNotifications,
   recentAppSummaries,
   rememberRecentApp,
+  waitingMeetingRequests,
   wealthSummary,
   weatherSummary,
 } from './shell/home-data.js';
@@ -1005,13 +1006,16 @@ function App({}) {
                   weather={weather}
                   wealth={wealthSummary(world)}
                   nextItem={nextItem}
+                  meetingRequests={waitingMeetingRequests(world)}
                   badges={badges}
                   chiefName={chiefName}
                   onOpenApp={id => go(id)}
                   onOpenNext={() =>
                     nextItem.kind === 'meeting'
                       ? go('meeting', nextItem.record)
-                      : go('calendar-event', {
+                      : nextItem.kind === 'call'
+                        ? go('calendar')
+                        : go('calendar-event', {
                           ...nextItem.record,
                           calendarType: 'appointment',
                           start_at: nextItem.record.starts_at,

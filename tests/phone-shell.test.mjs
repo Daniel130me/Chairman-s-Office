@@ -129,3 +129,26 @@ test('agenda times say today or tomorrow on a 24-hour clock', () => {
   assert.equal(agendaTimeLabel(new Date(2026, 11, 22, 9, 30).toISOString(), base, 'en-GB'), '22 Dec 09:30');
   assert.equal(agendaTimeLabel(null, base), '');
 });
+
+test('net worth is the Chairman’s stake in his companies plus personal wealth', () => {
+  const companies = [{cash: 10, valuation: '1000', ownership_percentage: '100'}, {cash: 5, valuation: 400, ownership_percentage: 25}];
+  assert.deepEqual(wealthSummary({companies}), {netWorth: 1100, companyCash: 15});
+  assert.equal(wealthSummary({companies, personalNetWorth: '-100'}).netWorth, 1000);
+  assert.equal(wealthSummary({companies: [{cash: 1, valuation: 'x'}]}).netWorth, null);
+});
+
+test('calls his people booked with him appear on the calendar and home widget', async () => {
+  const {upcomingCalls, waitingMeetingRequests} = await import('../frontend/src/shell/home-data.js');
+  const world = {
+    contacts: [{id: 'c1', name: 'Daniel Mercer'}],
+    invites: [
+      {id: 'later', contact_id: 'c1', status: 'pending', due_at: new Date(NOW + 3600e3).toISOString(), subject: 'Helix'},
+      {id: 'ringing', contact_id: 'c1', status: 'pending', due_at: new Date(NOW - 60e3).toISOString()},
+      {id: 'done', contact_id: 'c1', status: 'answered', due_at: new Date(NOW + 3600e3).toISOString()}
+    ],
+    meetingProposals: [{status: 'awaiting-chairman'}, {status: 'needs-chairman'}, {status: 'scheduled'}]
+  };
+  assert.deepEqual(upcomingCalls(world, NOW).map(c => [c.id, c.title]), [['later', 'Call · Daniel Mercer']]);
+  assert.equal(nextAgendaItem(world, NOW).kind, 'call');
+  assert.equal(waitingMeetingRequests(world), 2);
+});

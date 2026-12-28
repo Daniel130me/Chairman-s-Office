@@ -159,7 +159,7 @@ export function Loans({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Company Financing" back={onBack} subtitle="Loans · debt service · cash impact" />
+      <AppHeader title="Company Financing" back={onBack} />
       <CorporateFinance state={state} notify={notify} onChange={onChange} section="loans" />
       <form className="form-card" aria-busy={busy} onSubmit={create}>
         <h3>Propose company loan</h3>
@@ -238,13 +238,6 @@ export function Loans({ state, onBack, onChange, notify }) {
             )}
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        Loan approval alone creates no debt. Disbursement increases cash and loans payable. Principal and
-        interest repayments reduce cash and liabilities/expenses. New loans use equal principal installments
-        and monthly interest on outstanding principal at each UTC due date. Early principal payments reduce
-        future accrual; no mid-month interest or late fees are modeled. Original estimates assume on-time
-        payments. Legacy disbursed loans retain manual terms.
       </div>
     </>
   );

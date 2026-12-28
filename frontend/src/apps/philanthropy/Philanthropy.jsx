@@ -94,7 +94,7 @@ export function Philanthropy({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Philanthropy" back={onBack} subtitle="Foundations · grants · social impact" />
+      <AppHeader title="Philanthropy" back={onBack} />
       <form className="form-card" aria-busy={busy} onSubmit={create}>
         <h3>Propose a charitable grant</h3>
         <label>
@@ -216,10 +216,6 @@ export function Philanthropy({ state, onBack, onChange, notify }) {
             )}
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        Proposing and approving a grant does not move funds. Disbursement posts the amount to the selected
-        personal or company ledger. No real-world donation is made.
       </div>
     </>
   );

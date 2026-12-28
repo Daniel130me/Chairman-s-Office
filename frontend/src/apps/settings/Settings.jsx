@@ -114,7 +114,7 @@ export function Settings({ state, onBack, onChange, notify, onLogout, pwa, onUpd
   }
   return (
     <>
-      <AppHeader title="Settings" back={onBack} subtitle="Make this device yours" />
+      <AppHeader title="Settings" back={onBack} />
       <div className="settings-profile">
         <div className="brand-mini">CO</div>
         <div>

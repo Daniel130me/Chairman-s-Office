@@ -138,7 +138,7 @@ export function Security({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Security & Risk" back={onBack} subtitle="Internal audit · security · evidence" />
+      <AppHeader title="Security & Risk" back={onBack} />
       <form className="form-card" aria-busy={busy} onSubmit={create}>
         <h3>Report an incident</h3>
         <label>
@@ -200,9 +200,6 @@ export function Security({ state, onBack, onChange, notify }) {
                 {row.origin === 'simulated' ? 'UNVERIFIED LEAD' : row.origin || 'reported'}
               </p>
               <RichText text={row.description} />
-              {row.origin === 'simulated' && (
-                <p className="subtle">This lead is not corroborating evidence. No individual is accused.</p>
-              )}
               {row.source_investigation_id && (
                 <p className="subtle">
                   Linked investigation case · {row.source_investigation_id.slice(0, 8)}
@@ -341,11 +338,6 @@ export function Security({ state, onBack, onChange, notify }) {
           </div>
         ))}
         {!interviews.length && <p>No interviews have been requested yet.</p>}
-      </div>
-      <div className="info-note">
-        AI reviews recommend investigative steps; they do not establish guilt. Interview statements, scenario
-        leads and Chairman-recorded work results remain reported or unverified until independently
-        corroborated. No automatic punishment or irreversible action is taken.
       </div>
     </>
   );

@@ -10,7 +10,7 @@ import styles from './shell.module.css';
  * pinned apps and the dock. Swipe up for all apps, swipe down for notifications.
  * `notice` is an optional card shown above the apps (for example, turning on alerts).
  */
-export function HomeScreen({time,dateLabel,weather,wealth,nextItem,badges,chiefName,notice,onOpenApp,onOpenNext,onOpenDrawer,onOpenShade}){
+export function HomeScreen({time,dateLabel,weather,wealth,nextItem,meetingRequests=0,badges,chiefName,notice,onOpenApp,onOpenNext,onOpenDrawer,onOpenShade}){
   const swipe=useVerticalSwipe({onSwipeUp:onOpenDrawer,onSwipeDown:onOpenShade});
   return <div className={styles.home} {...swipe}>
     <div className={styles.homeTop}>
@@ -28,7 +28,7 @@ export function HomeScreen({time,dateLabel,weather,wealth,nextItem,badges,chiefN
       </button>
       <button type="button" className={styles.widget} onClick={nextItem?onOpenNext:()=>onOpenApp('calendar')}>
         <span className={styles.widgetLabel}>{nextItem?'Next · '+agendaTimeLabel(nextItem.startsAt):'Calendar'}</span>
-        <span className={styles.widgetTitle}>{nextItem?nextItem.title:'Nothing scheduled'}</span>
+        <span className={styles.widgetTitle}>{nextItem?nextItem.title:meetingRequests>0?meetingRequests+(meetingRequests===1?' meeting request':' meeting requests'):'Nothing scheduled'}</span>
       </button>
     </div>
     {notice}

@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
 import { api, usd, shortDate } from '../../api.js';
 import CorporateFinance from '../../CorporateFinance.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
+/** Transactions shown on the Bank home screen (the server sends the latest 100). */
+const RECENT_ACTIVITY_LIMIT = 25;
+
 export function Finance({ state, onBack, onChange, notify }) {
   const [company, setCompany] = useState(state.companies[0]?.id || ''),
     [kind, setKind] = useState('expense'),
@@ -17,7 +19,9 @@ export function Finance({ state, onBack, onChange, notify }) {
     [taskType, setTaskType] = useState('general');
   const cash = state.companies.reduce((a, c) => a + Number(c.cash), 0),
     revenue = state.companies.reduce((a, c) => a + Number(c.revenue), 0),
-    expenses = state.companies.reduce((a, c) => a + Number(c.expenses), 0);
+    expenses = state.companies.reduce((a, c) => a + Number(c.expenses), 0),
+    // The most recent movements across every account, newest first, like a bank statement.
+    recent = (state.economy?.journal || []).slice(0, RECENT_ACTIVITY_LIMIT);
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
@@ -72,23 +76,52 @@ export function Finance({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Finance" back={onBack} subtitle="Recorded transactions · USD" />
+      <AppHeader title="Bank" back={onBack} />
       <div className="finance-total">
-        <p>Available cash</p>
+        <p>Group balance</p>
         <h2>{usd(cash)}</h2>
-        <span>Opening capital and posted transactions</span>
       </div>
       <div className="finance-stats">
         <div>
-          <span>Recorded revenue</span>
+          <span>Money in</span>
           <h3>{usd(revenue)}</h3>
-          <small>Since ledger activation</small>
         </div>
         <div>
-          <span>Recorded expenses</span>
+          <span>Money out</span>
           <h3>{usd(expenses)}</h3>
-          <small>Net operating result {usd(revenue - expenses)}</small>
         </div>
+      </div>
+      <div className="content-section">
+        <h3>Recent activity</h3>
+        {recent.map(j => (
+          <div className="finance-company" key={j.id}>
+            <div>
+              <div>
+                <b>{j.description}</b>
+                <small>
+                  {j.company_name} · {j.actor} · {shortDate(j.effective_at)}
+                </small>
+              </div>
+            </div>
+            <strong>
+              {j.credit === 'cash' ? '−' : '+'}
+              {usd(j.amount)}
+            </strong>
+          </div>
+        ))}
+      </div>
+      <div className="content-section">
+        <h3>Accounts</h3>
+        {state.companies.map(c => (
+          <div className="finance-company" key={c.id}>
+            <div>
+              <div>
+                <b>{c.name}</b>
+              </div>
+            </div>
+            <strong>{usd(c.cash)}</strong>
+          </div>
+        ))}
       </div>
       <CorporateFinance state={state} notify={notify} onChange={onChange} />
       <div className="content-section">
@@ -110,28 +143,11 @@ export function Finance({ state, onBack, onChange, notify }) {
               Payables {usd(s.payables)} · Tax payable {usd(s.taxPayable)} · Loans {usd(s.loansPayable)} ·
               Accrued interest {usd(s.interestPayable || 0)}
             </p>
-            <p>Balance check: {usd(s.balanceCheck)}</p>
-          </div>
-        ))}
-      </div>
-      <div className="content-section">
-        <h3>Company accounts</h3>
-        {state.companies.map(c => (
-          <div className="finance-company" key={c.id}>
-            <div>
-              <div>
-                <b>{c.name}</b>
-                <small>
-                  Revenue {usd(c.revenue)} · Expenses {usd(c.expenses)}
-                </small>
-              </div>
-            </div>
-            <strong>{usd(c.cash)}</strong>
           </div>
         ))}
       </div>
       <form className="form-card" aria-busy={busy} onSubmit={submit}>
-        <h3>Record a transaction</h3>
+        <h3>New transaction</h3>
         <label>
           Company
           <select value={company} onChange={e => setCompany(e.target.value)}>
@@ -162,25 +178,6 @@ export function Finance({ state, onBack, onChange, notify }) {
           Record transaction
         </button>
       </form>
-      <div className="content-section">
-        <h3>Transaction history</h3>
-        {(state.economy?.journal || []).map(j => (
-          <div className="finance-company" key={j.id}>
-            <div>
-              <div>
-                <b>{j.description}</b>
-                <small>
-                  {j.company_name} · {j.actor} · {shortDate(j.effective_at)}
-                </small>
-              </div>
-            </div>
-            <strong>
-              {j.credit === 'cash' ? '−' : '+'}
-              {usd(j.amount)}
-            </strong>
-          </div>
-        ))}
-      </div>
       <form className="form-card" aria-busy={busy} onSubmit={assign}>
         <h3>Delegate a company task</h3>
         <label>
@@ -238,10 +235,6 @@ export function Finance({ state, onBack, onChange, notify }) {
             )}
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        <ShieldCheck size={17} /> Opening cash is carried forward. Operating receipts and costs follow a daily
-        operating model.
       </div>
     </>
   );

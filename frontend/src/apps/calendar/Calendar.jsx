@@ -6,6 +6,7 @@ import { localMeetingTime, calendarTime, calendarDay } from './calendar-time.js'
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Empty } from '../../ui/Empty.jsx';
 import { Primary } from '../../ui/Primary.jsx';
+import { upcomingCalls } from '../../shell/home-data.js';
 export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, onOpen }) {
   const [form, setForm] = useState(false),
     [title, setTitle] = useState('Executive leadership review'),
@@ -23,7 +24,15 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
   const boardMeetings = (state.meetings || [])
     .filter(m => m.status !== 'cancelled')
     .map(m => ({ ...m, calendarType: 'boardroom' }));
-  const entries = [...appointments, ...boardMeetings].sort(
+  // Calls his people have booked with him sit on the calendar like any other commitment.
+  const calls = upcomingCalls(state).map(c => ({
+    id: c.id,
+    title: c.title,
+    start_at: c.startsAt,
+    calendarType: 'call',
+    subject: c.record.subject,
+  }));
+  const entries = [...appointments, ...boardMeetings, ...calls].sort(
     (a, b) => new Date(a.start_at) - new Date(b.start_at),
   );
   async function coordinate(proposal) {
@@ -60,7 +69,6 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
             <Plus />
           </button>
         }
-        subtitle="Meetings and commitments"
       />
       <div className="month-card">
         <p>{new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
@@ -80,7 +88,7 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
       {proposals.length > 0 && (
         <div className="content-section">
           <div className="section-heading">
-            <h3>Proposals awaiting coordination</h3>
+            <h3>Meeting requests</h3>
             <span>{proposals.length}</span>
           </div>
           {proposalError && (
@@ -244,21 +252,23 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
         </form>
       )}
       <div className="content-section">
-        <h3>Executive agenda</h3>
+        <h3>Upcoming</h3>
         {entries.length ? (
           entries.map(entry => {
             const zone = entry.calendarType === 'appointment' ? entry.timezone : null;
             const status =
-              entry.calendarType === 'appointment'
-                ? entry.status === 'confirmed'
-                  ? 'Confirmed invitation'
-                  : 'Tentative hold'
-                : 'Boardroom · ' + entry.status;
+              entry.calendarType === 'call'
+                ? entry.subject || 'Call'
+                : entry.calendarType === 'appointment'
+                  ? entry.status === 'confirmed'
+                    ? 'Confirmed'
+                    : 'Tentative'
+                  : 'Boardroom · ' + entry.status;
             return (
               <button
                 key={entry.calendarType + ':' + entry.id}
                 className="agenda-row"
-                onClick={() => onOpen(entry)}
+                onClick={() => entry.calendarType !== 'call' && onOpen(entry)}
               >
                 <div className="agenda-date">
                   <b>{calendarDay(entry.start_at, zone, { day: 'numeric' })}</b>
@@ -275,11 +285,7 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
             );
           })
         ) : (
-          <Empty
-            title="No meetings scheduled"
-            description="Meetings arranged by Amara and your executives will appear here alongside boardroom sessions."
-            icon={CalendarDays}
-          />
+          <Empty title="No upcoming events" icon={CalendarDays} />
         )}
       </div>
     </>

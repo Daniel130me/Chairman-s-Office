@@ -224,7 +224,7 @@ export function Approvals({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Approvals" back={onBack} subtitle="Executive requests awaiting your decision" />
+      <AppHeader title="Approvals" back={onBack} />
       <div className="content-section">
         <h3>Pending requests</h3>
         {rows
@@ -248,7 +248,6 @@ export function Approvals({ state, onBack, onChange, notify }) {
         {!rows.some(x => x.status === 'pending') && (
           <Empty
             title="No pending approvals"
-            description="Executive requests that require your decision will appear here."
           />
         )}
       </div>
@@ -302,10 +301,6 @@ export function Approvals({ state, onBack, onChange, notify }) {
               )}
             </div>
           ))}
-      </div>
-      <div className="info-note">
-        Approval requests are not executed until you approve them. Delegated actions are separately validated
-        and recorded.
       </div>
       <CharacterAuthority state={state} onChange={onChange} notify={notify} />
     </>

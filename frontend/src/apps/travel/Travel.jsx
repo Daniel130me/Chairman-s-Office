@@ -170,7 +170,7 @@ export function Travel({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Travel & Lifestyle" back={onBack} subtitle="Personal and business travel planning" />
+      <AppHeader title="Travel & Lifestyle" back={onBack} />
       <TravelConcierge state={state} onChange={onChange} notify={notify} />
       <form className="form-card" aria-busy={busy} onSubmit={create}>
         <h3>Plan a trip</h3>
@@ -322,9 +322,6 @@ export function Travel({ state, onBack, onChange, notify }) {
             )}
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        Confirming a booking posts the cost to the selected personal or company ledger.
       </div>
     </>
   );

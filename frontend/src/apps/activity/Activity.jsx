@@ -171,7 +171,7 @@ export function Activity({ state, user, onBack, targetEventId, onOpen }) {
         : 'While you were away';
   return (
     <>
-      <AppHeader title="Activity" back={onBack} subtitle="Your executive world · recorded timeline" />
+      <AppHeader title="Activity" back={onBack} />
       <div className="activity-screen">
         <section className="activity-welcome">
           <div className="activity-welcome-head">

@@ -178,3 +178,6 @@
 
 /* The phone's real status bar is showing (see useDrawnStatusBar): keep content below it. */
 .phone-screen.system-status-bar{padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+
+/* Mail list: subject line under the sender, bold while unread, with an unread dot. */
+.mail-row .row-copy strong{margin-bottom:3px}.mail-subject{color:var(--ink)!important;font-weight:600;margin-bottom:2px}.mail-subject.unread{font-weight:800}.unread-dot{width:9px;height:9px;border-radius:50%;background:#357fbe;flex-shrink:0}

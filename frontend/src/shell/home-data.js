@@ -34,7 +34,35 @@ export function appBadges(world = {}, pendingInvites = []) {
   return Object.fromEntries(Object.entries(badges).filter(([, count]) => count > 0));
 }
 
-/** The next calendar appointment or board meeting that has not started yet. */
+/** Invite kinds that are a call the Chairman is expecting, so they belong on his calendar. */
+const SCHEDULED_CALL_STATUSES = new Set(['pending']);
+
+/**
+ * Calls the Chairman's people have scheduled with him that have not happened yet,
+ * shaped like calendar entries.
+ */
+export function upcomingCalls(world = {}, now = Date.now()) {
+  const people = new Map(list(world.contacts).map(c => [c.id, c]));
+  return list(world.invites)
+    .filter(i => SCHEDULED_CALL_STATUSES.has(i.status) && (toTime(i.due_at) ?? -Infinity) > now)
+    .map(i => {
+      const person = people.get(i.contact_id);
+      return {
+        id: i.id,
+        title: 'Call · ' + (person?.name || 'Scheduled call'),
+        startsAt: i.due_at,
+        kind: 'call',
+        record: i
+      };
+    });
+}
+
+/** Meeting requests from his people still waiting for him to pick a time. */
+export function waitingMeetingRequests(world = {}) {
+  return list(world.meetingProposals).filter(p => ['awaiting-chairman', 'needs-chairman'].includes(p.status)).length;
+}
+
+/** The next calendar appointment, board meeting or scheduled call that has not started yet. */
 export function nextAgendaItem(world = {}, now = Date.now()) {
   const appointments = list(world.calendarEvents)
     .filter(e => e.status !== 'cancelled')
@@ -42,7 +70,7 @@ export function nextAgendaItem(world = {}, now = Date.now()) {
   const meetings = list(world.meetings)
     .filter(m => m.status === 'scheduled')
     .map(m => ({ id: m.id, title: m.title, startsAt: m.start_at, kind: 'meeting', record: m }));
-  return [...appointments, ...meetings]
+  return [...appointments, ...meetings, ...upcomingCalls(world, now)]
     .filter(item => (toTime(item.startsAt) ?? -Infinity) > now)
     .sort((a, b) => toTime(a.startsAt) - toTime(b.startsAt))[0] || null;
 }
@@ -56,11 +84,22 @@ export function weatherSummary(world = {}) {
   return { temperature: Math.round(Number(temperature.value)), condition, place: world.world?.region || '' };
 }
 
-/** Figures for the wealth widget: personal net worth and cash held by the companies. */
+/**
+ * Figures for the wealth widget. Net worth is what the Chairman owns: his personal
+ * net worth plus his share of each company's valuation. Cash is what the companies hold.
+ */
 export function wealthSummary(world = {}) {
-  const companyCash = list(world.companies).reduce((sum, c) => sum + (Number(c.cash) || 0), 0);
-  const netWorth = Number(world.personalNetWorth);
-  return { netWorth: Number.isFinite(netWorth) ? netWorth : null, companyCash };
+  const companies = list(world.companies);
+  const companyCash = companies.reduce((sum, c) => sum + (Number(c.cash) || 0), 0);
+  const equity = companies.reduce((sum, c) => {
+    const value = Number(c.valuation), stake = Number(c.ownership_percentage ?? 100);
+    return Number.isFinite(value) && Number.isFinite(stake) ? sum + (value * stake) / 100 : sum;
+  }, 0);
+  const personal = Number(world.personalNetWorth);
+  const hasPersonal = world.personalNetWorth !== undefined && world.personalNetWorth !== null && Number.isFinite(personal);
+  // Unknown only when there is neither a personal figure nor any company stake.
+  const netWorth = hasPersonal || equity > 0 ? (hasPersonal ? personal : 0) + equity : null;
+  return { netWorth, companyCash };
 }
 
 /**

@@ -20,7 +20,7 @@ export function Messages({ state, onBack, onOpen, onGroupOpen }) {
   const groups = state.worldConversations || [];
   return (
     <>
-      <AppHeader title="Messages" back={onBack} subtitle="Private conversations" />
+      <AppHeader title="Messages" back={onBack} />
       <div className="searchbox">
         <Search size={20} />
         <input placeholder="Search conversations" value={q} onChange={e => setQ(e.target.value)} />
@@ -54,7 +54,6 @@ export function Messages({ state, onBack, onOpen, onGroupOpen }) {
         {!sorted.length && !groups.length && (
           <Empty
             title="Your inbox is quiet"
-            description="Your team's messages will show here."
             icon={MessageCircle}
           />
         )}

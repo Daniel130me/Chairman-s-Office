@@ -69,7 +69,6 @@ export function Acquisitions({ state, onBack, onChange, notify }) {
       <AppHeader
         title="Investments & Acquisitions"
         back={onBack}
-        subtitle="Capital deployment · ownership · subsidiaries"
       />
       <CorporateFinance state={state} notify={notify} onChange={onChange} section="investments" />
       <form className="form-card" aria-busy={busy} onSubmit={create}>
@@ -172,11 +171,6 @@ export function Acquisitions({ state, onBack, onChange, notify }) {
             <strong>{usd(x.current_value)}</strong>
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        Completing a deal posts the purchase to investments and cash, records the holding, and creates a
-        subsidiary in your company group for majority stakes above 50%. Minority investments remain portfolio
-        holdings.
       </div>
     </>
   );

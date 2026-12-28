@@ -23,7 +23,7 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Intelligence" back={onBack} subtitle="Your world never stands still" />
+      <AppHeader title="Intelligence" back={onBack} />
       <div className="intel-hero">
         <Globe2 size={31} />
         <h2>Executive intelligence</h2>
@@ -43,7 +43,7 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
         </small>
       </div>
       <div className="content-section">
-        <h3>Latest sourced real-world signals</h3>
+        <h3>Market signals</h3>
         {(state.realWorldSignals || []).map(s => (
           <div className="detail-section" key={s.id}>
             <b>{s.label}</b>
@@ -146,7 +146,7 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
             </p>
             {Number(m.revenue_impact_bps) || Number(m.expense_impact_bps) ? (
               <p>
-                Modeled operating effect: revenue {percentFromBps(m.revenue_impact_bps)} · operating costs{' '}
+                Expected effect: revenue {percentFromBps(m.revenue_impact_bps)} · operating costs{' '}
                 {percentFromBps(m.expense_impact_bps)}. Starts {shortDate(m.impact_starts_on)} and fades
                 through {shortDate(m.impact_expires_on)}.
               </p>

@@ -111,7 +111,7 @@ export function Operations({ state, onBack, onChange, notify }) {
     try {
       await api('/payroll/run', { method: 'POST', body: { companyId: company, periodMonth: period } });
       await onChange();
-      notify('Payroll recorded in the company ledger.');
+      notify('Payroll paid.');
     } catch (e) {
       notify(e.message);
     } finally {
@@ -120,7 +120,7 @@ export function Operations({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Operations" back={onBack} subtitle="Invoices · Contracts · Payroll" />
+      <AppHeader title="Operations" back={onBack} />
       <AdvancedOperations state={state} onChange={onChange} notify={notify} />
       <DisputePaymentPlans state={state} onChange={onChange} notify={notify} />
       <div className="form-card">
@@ -280,9 +280,6 @@ export function Operations({ state, onBack, onChange, notify }) {
             <RichText text={x.reason || 'No additional reason recorded.'} />
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        All transactions stay inside your private empire. Invoices, contracts and payroll update your records.
       </div>
     </>
   );

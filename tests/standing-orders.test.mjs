@@ -27,7 +27,9 @@ test('characters see their orders as wishes they may resist', () => {
   const text = standingOrdersText([{instruction: 'Text me whenever I miss your call'}]);
   assert.match(text, /"Text me whenever I miss your call"/);
   assert.match(STANDING_ORDER_RULES, /not laws/);
-  assert.match(STANDING_ORDER_RULES, /push back, or let it slide/);
+  assert.match(STANDING_ORDER_RULES, /negotiate a version that works for you/);
+  assert.match(STANDING_ORDER_RULES, /Unfair ones, or ones piled on/);
+  assert.match(STANDING_ORDER_RULES, /last resort/);
   assert.match(standingOrderNote({assignee: {id: 'a', name: 'Amara'}, contactId: 'a'}), /push back/);
   assert.match(standingOrderNote({assignee: {id: 'd', name: 'Daniel'}, contactId: 'a'}), /pass .* on to Daniel/);
 });

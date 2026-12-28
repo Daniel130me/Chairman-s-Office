@@ -44,10 +44,6 @@ export function CalendarEvent({ event, state, onBack }) {
           <RichText text={event.agenda || 'No agenda was supplied.'} />
         </div>
       </div>
-      <div className="info-note">
-        This invitation is stored in Chairman’s Office. It does not send an external email or synchronise with
-        Google Calendar or Outlook.
-      </div>
     </>
   );
 }

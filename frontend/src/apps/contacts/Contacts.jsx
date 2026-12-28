@@ -41,7 +41,7 @@ export function Contacts({ state, onBack, openContact }) {
           </button>
         ))}
         {!contacts.length && (
-          <Empty title="No contacts found" description="Try another name, company, role or skill." />
+          <Empty title="No contacts found" />
         )}
       </div>
     </div>

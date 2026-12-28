@@ -4,7 +4,7 @@ import { AppHeader } from '../../ui/AppHeader.jsx';
 export function Documents({ state, onBack, onOpen }) {
   return (
     <>
-      <AppHeader title="Documents" back={onBack} subtitle="Your confidential archives" />
+      <AppHeader title="Documents" back={onBack} />
       <div className="document-banner">
         <FileText size={30} />
         <div>

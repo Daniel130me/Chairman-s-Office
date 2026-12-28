@@ -252,7 +252,6 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
       <AppHeader
         title="Family Office"
         back={onBack}
-        subtitle="Personal wealth · separate from company funds"
       />
       <div className="finance-total">
         <p>Estimated personal net worth</p>
@@ -598,7 +597,6 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
           </div>
         ))}
       </div>
-      <div className="info-note">Company funds and personal wealth are kept separate.</div>
     </>
   );
 }

@@ -22,7 +22,7 @@ export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGro
   const voicemail = [...state.messages.filter(m => m.channel === 'voicemail' || m.channel === 'missed-call')];
   return (
     <>
-      <AppHeader title="Phone" back={onBack} subtitle="Your executive line" />
+      <AppHeader title="Phone" back={onBack} />
       <div className="segments">
         {['recent', 'voicemail', 'keypad'].map(x => (
           <button className={tab === x ? 'active' : ''} onClick={() => setTab(x)} key={x}>
@@ -55,7 +55,6 @@ export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGro
           {!voicemail.length && (
             <Empty
               title="No voicemail"
-              description="Messages left after missed calls will appear here."
               icon={Mic}
             />
           )}
@@ -109,7 +108,6 @@ export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGro
           ) : (
             <Empty
               title="No recent calls"
-              description="Your executive calls and internal colleague calls will appear here."
               icon={Phone}
             />
           )}

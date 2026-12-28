@@ -26,7 +26,7 @@ export function Deals({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Deals" back={onBack} subtitle="Bids, tenders and negotiations" />
+      <AppHeader title="Deals" back={onBack} />
       <div className="deals-hero">
         <HandCoins size={27} />
         <div>

@@ -8,7 +8,7 @@ export function Assistant({ state, user, onBack, onMessage, onCall, onOpen }) {
   const matters = state.threads.filter(t => t.status === 'open');
   return (
     <>
-      <AppHeader title="Executive Office" back={onBack} subtitle="Your private chief of staff" />
+      <AppHeader title="Executive Office" back={onBack} />
       <div className="assistant-hero">
         <div className="assistant-glow" />
         <Avatar name={chief?.name || 'Chief of Staff'} size={78} />

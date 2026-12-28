@@ -343,7 +343,7 @@ export function Employees({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Employees" back={onBack} subtitle="Company personnel" />
+      <AppHeader title="Employees" back={onBack} />
       <CharacterPerformance state={state} onChange={onChange} notify={notify} />
       <div className="content-section">
         <h3>Existing leadership directory</h3>
@@ -487,11 +487,6 @@ export function Employees({ state, onBack, onChange, notify }) {
             )}
           </div>
         ))}
-      </div>
-      <div className="info-note">
-        Recruitment candidates are proposals, not completed interviews. Promotions require approval and take
-        effect next month. Voluntary notice is a character decision. Payroll in Operations uses recorded
-        employment dates and terms for completed months.
       </div>
     </>
   );

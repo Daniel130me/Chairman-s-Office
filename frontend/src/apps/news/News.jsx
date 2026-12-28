@@ -30,7 +30,6 @@ export function News({ state, onBack, onRefresh, notify }) {
       <AppHeader
         title="News"
         back={onBack}
-        subtitle="External reporting connected to your business world"
         action={
           <button className="icon-circle" disabled={refreshing} onClick={refresh}>
             <RefreshCw size={18} />
@@ -66,16 +65,10 @@ export function News({ state, onBack, onRefresh, notify }) {
         ))}
         {!items.length && (
           <Empty
-            title="No external reports yet"
-            description="Use the refresh control to retrieve current reports from GDELT, Google News, BBC and The Guardian."
+            title="No stories"
             icon={Newspaper}
           />
         )}
-      </div>
-      <div className="info-note">
-        Headlines are third-party reporting, not independently verified facts. Review the original source
-        before making business decisions. Available feeds include GDELT, Google News RSS, BBC and The
-        Guardian.
       </div>
     </>
   );

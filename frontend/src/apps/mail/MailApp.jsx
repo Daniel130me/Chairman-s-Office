@@ -5,7 +5,6 @@ import { api, shortTime } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
-import { Primary } from '../../ui/Primary.jsx';
 export function MailApp({ state, onBack, onOpen, onChange, notify }) {
   const [folder, setFolder] = useState('inbox'),
     [compose, setCompose] = useState(false),
@@ -14,20 +13,13 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
     [body, setBody] = useState(''),
     [busy, setBusy] = useState(false);
   const emails = (state.messages || []).filter(m => m.channel === 'email');
-  const rows = state.contacts
-    .map(c => {
-      const all = emails.filter(m => m.contact_id === c.id);
-      const visible = all.filter(m =>
-        folder === 'inbox' ? m.direction === 'incoming' : m.direction === 'outgoing',
-      );
-      return {
-        ...c,
-        last: visible.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0],
-        unread: all.filter(m => m.direction === 'incoming' && !m.read_at).length,
-      };
-    })
-    .filter(c => c.last)
-    .sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
+  // One row per email, newest first, like any mail app; opening it shows the conversation.
+  const people = new Map(state.contacts.map(c => [c.id, c]));
+  const rows = emails
+    .filter(m => (folder === 'inbox' ? m.direction === 'incoming' : m.direction === 'outgoing'))
+    .map(m => ({ message: m, contact: people.get(m.contact_id) }))
+    .filter(r => r.contact)
+    .sort((a, b) => new Date(b.message.created_at) - new Date(a.message.created_at));
   async function send(e) {
     e.preventDefault();
     if (!contactId || !subject.trim() || !body.trim() || busy) return;
@@ -50,20 +42,24 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
       <AppHeader
         title="Mail"
         back={onBack}
-        subtitle="Internal business correspondence"
         action={
           <button className="icon-circle" onClick={() => setCompose(!compose)}>
             <Plus />
           </button>
         }
       />
-      <div className="chips">
-        <Primary secondary={folder !== 'inbox'} onClick={() => setFolder('inbox')}>
-          Inbox
-        </Primary>
-        <Primary secondary={folder !== 'sent'} onClick={() => setFolder('sent')}>
-          Sent
-        </Primary>
+      <div className="segments" role="tablist">
+        {['inbox', 'sent'].map(name => (
+          <button
+            key={name}
+            role="tab"
+            aria-selected={folder === name}
+            className={folder === name ? 'active' : ''}
+            onClick={() => setFolder(name)}
+          >
+            {name === 'inbox' ? 'Inbox' : 'Sent'}
+          </button>
+        ))}
       </div>
       {compose && (
         <form className="form-card" aria-busy={busy} onSubmit={send}>
@@ -92,32 +88,31 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
         </form>
       )}
       <div className="list-area">
-        <p className="section-label">{folder === 'inbox' ? 'INBOX' : 'SENT ITEMS'}</p>
-        {rows.map(c => (
-          <button key={c.id} className="contact-row message-row" onClick={() => onOpen(c)}>
-            <Avatar name={c.name} />
-            <div className="row-copy">
-              <div className="row-head">
-                <strong>{c.name}</strong>
-                <small>{shortTime(c.last.created_at)}</small>
+        {rows.map(({ message, contact }) => {
+          const unread = message.direction === 'incoming' && !message.read_at;
+          return (
+            <button key={message.id} className="contact-row message-row mail-row" onClick={() => onOpen(contact)}>
+              <Avatar name={contact.name} />
+              <div className="row-copy">
+                <div className="row-head">
+                  <strong>{contact.name}</strong>
+                  <small>{shortTime(message.created_at)}</small>
+                </div>
+                <small className={'ellipsis mail-subject' + (unread ? ' unread' : '')}>
+                  {message.subject || 'No subject'}
+                </small>
+                <small className="ellipsis">{previewText(message.body)}</small>
               </div>
-              <small className="ellipsis">
-                {c.last.subject || 'Business correspondence'} · {previewText(c.last.body)}
-              </small>
-            </div>
-            {c.unread > 0 && <span className="unread-count">{c.unread}</span>}
-          </button>
-        ))}
+              {unread && <span className="unread-dot" aria-label="Unread" />}
+            </button>
+          );
+        })}
         {!rows.length && (
           <Empty
-            title={folder === 'inbox' ? 'No email received yet' : 'No sent email yet'}
-            description="Use Compose to start a persistent business email conversation."
+            title={folder === 'inbox' ? 'No mail' : 'No sent mail'}
             icon={MailIcon}
           />
         )}
-      </div>
-      <div className="info-note">
-        These are persistent in-world business emails. They do not send messages to external email addresses.
       </div>
     </>
   );

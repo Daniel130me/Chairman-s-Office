@@ -77,7 +77,7 @@ export function Investigations({ state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Investigations" back={onBack} subtitle="Internal audit · security · evidence" />
+      <AppHeader title="Investigations" back={onBack} />
       <form className="form-card" aria-busy={busy} onSubmit={open}>
         <h3>Open a case</h3>
         <p className="form-help">
@@ -198,10 +198,6 @@ export function Investigations({ state, onBack, onChange, notify }) {
           </button>
         </div>
       )}
-      <div className="info-note">
-        Automated flags are prompts to verify, not accusations. Findings must be supported by recorded
-        evidence.
-      </div>
     </>
   );
 }
