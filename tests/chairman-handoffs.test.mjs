@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  mayContainHandoff, parseHandoffIntent, parseHandoffReport, isSelfReference, reportDelayMinutes,
+  describeHandoffFor, handoffContextText, handoffConfirmationNote, ageLabel,
+  DEFAULT_REPORT_MINUTES, MAX_REPORT_MINUTES
+} from '../lib/chairman-handoff-rules.mjs';
+import {chairmanView, chairmanSeesEvent, chairmanPushKinds} from '../lib/chairman-visibility.mjs';
+
+const amara = 'a0000000-0000-0000-0000-000000000001';
+const daniel = 'd0000000-0000-0000-0000-000000000002';
+const omar = 'o0000000-0000-0000-0000-000000000003';
+const now = Date.parse('2026-12-28T12:00:00Z');
+const base = {
+  created_at: '2026-12-28T11:30:00Z', instruction: 'Look into the Helix offer', status: 'open', report_back: true,
+  assignee_id: daniel, assignee_name: 'Daniel Mercer', assignee_title: 'Group CFO',
+  relayed_by_id: amara, relayer_name: 'Amara Okafor', counterpart_id: null, counterpart_name: null
+};
+
+test('the prefilter catches the ways the Chairman hands work over, and skips small talk', () => {
+  for (const text of [
+    'Have the CFO look into the Helix numbers and get back to me',
+    'Please talk to my CFO about it',
+    'Handle this and update me',
+    'Tell Daniel to deal with it',
+    'Get Nadia to sort this out'
+  ]) assert.equal(mayContainHandoff(text), true, text);
+  for (const text of ['Good morning', 'How are we doing on cash?', 'Thanks, that is clear'])
+    assert.equal(mayContainHandoff(text), false, text);
+});
+
+test('the parsed intent is validated; unusable output is rejected so the next provider is tried', () => {
+  assert.deepEqual(parseHandoffIntent({action: 'none'}), {action: 'none'});
+  assert.deepEqual(parseHandoffIntent({action: 'callback', assignee: 'David'}), {action: 'callback'});
+  assert.equal(parseHandoffIntent({action: 'work', assignee: '', task: 'Review'}), null);
+  assert.equal(parseHandoffIntent({action: 'referral', assignee: 'CFO', task: 'Discuss the offer'}), null, 'referral needs a counterpart');
+  assert.equal(parseHandoffIntent({action: 'promote', assignee: 'CFO', task: 'x'}), null);
+  assert.deepEqual(
+    parseHandoffIntent({action: 'work', assignee: 'CFO', task: '  Review the Helix   offer ', reportInMinutes: 10}),
+    {action: 'work', assignee: 'CFO', counterpart: '', task: 'Review the Helix offer', reportBack: true, reportInMinutes: 10}
+  );
+  assert.equal(parseHandoffIntent({action: 'work', assignee: 'CFO', task: 'Review', reportInMinutes: 99999}).reportInMinutes, MAX_REPORT_MINUTES);
+  assert.equal(parseHandoffIntent({action: 'work', assignee: 'CFO', task: 'Review', reportInMinutes: -4}).reportInMinutes, null);
+  assert.equal(parseHandoffIntent({action: 'work', assignee: 'CFO', task: 'Review', reportBack: false}).reportBack, false);
+});
+
+test('"you" means the person being messaged; named people are not self references', () => {
+  for (const label of ['you', 'Yourself', 'this-contact']) assert.equal(isSelfReference(label), true, label);
+  for (const label of ['CFO', 'Daniel Mercer', 'your team']) assert.equal(isSelfReference(label), false, label);
+});
+
+test('report timing uses the named time or a short default per kind', () => {
+  assert.equal(reportDelayMinutes('work', null), DEFAULT_REPORT_MINUTES.work);
+  assert.equal(reportDelayMinutes('referral', undefined), DEFAULT_REPORT_MINUTES.referral);
+  assert.equal(reportDelayMinutes('work', 15), 15);
+  assert.equal(reportDelayMinutes('work', 1e9), MAX_REPORT_MINUTES);
+});
+
+test('a report must be substantive', () => {
+  assert.equal(parseHandoffReport({report: 'Done.'}), null);
+  assert.deepEqual(parseHandoffReport({report: 'I spoke with Omar; they want 80 million, I think it is worth 70.', callChairman: false}),
+    {report: 'I spoke with Omar; they want 80 million, I think it is worth 70.', callChairman: false});
+  assert.equal(parseHandoffReport({report: 'I spoke with Omar; they want 80 million, I think it is worth 70.'}).callChairman, true);
+});
+
+test('each person sees the handoff from their own side, so nobody says they know nothing', () => {
+  const forDaniel = describeHandoffFor(base, daniel, now);
+  assert.match(forDaniel, /^\[30 minutes ago\] The Chairman gave you this to handle \(passed on by Amara Okafor\): Look into the Helix offer\./);
+  assert.match(forDaniel, /still owe him a report back/);
+  const forAmara = describeHandoffFor(base, amara, now);
+  assert.match(forAmara, /You passed the Chairman’s instruction to Daniel Mercer \(Group CFO\)/);
+  assert.match(forAmara, /has not reported back yet/);
+  const referral = {...base, kind: 'referral', relayed_by_id: null, relayer_name: null, counterpart_id: omar, counterpart_name: 'Omar Haddad', counterpart_company: 'Helix'};
+  assert.match(describeHandoffFor(referral, omar, now), /The Chairman referred you to Daniel Mercer \(Group CFO\)/);
+  assert.match(describeHandoffFor(referral, daniel, now), /This involves Omar Haddad \(Helix\), and you are to speak with them/);
+  assert.equal(describeHandoffFor(base, omar, now), '', 'someone not involved sees nothing');
+});
+
+test('a reported handoff carries what was reported; a callback says why the call is due', () => {
+  const reported = {...base, status: 'reported', report: 'Helix wants 80 million; I would counter at 70.'};
+  assert.match(describeHandoffFor(reported, daniel, now), /already reported back to him\. What was reported: "Helix wants 80 million/);
+  assert.match(describeHandoffFor(reported, amara, now), /Daniel Mercer has reported back to the Chairman/);
+  const callback = {...base, kind: 'callback', instruction: 'The Chairman wants to discuss Northstar Freight, call him now'};
+  assert.match(describeHandoffFor(callback, daniel, now), /asked you \(passed on by Amara Okafor\) to call him\. Reason given: The Chairman wants to discuss Northstar Freight/);
+});
+
+test('the prompt block is empty without handoffs and authoritative with them', () => {
+  assert.equal(handoffContextText([], daniel, now), '');
+  assert.match(handoffContextText([base], daniel, now), /^Instructions from the Chairman that involve you \(authoritative records/);
+  assert.match(handoffContextText([base], daniel, now), /never say you know nothing about one of these/);
+});
+
+test('the reply confirms exactly what was recorded, from the speaker’s side', () => {
+  const cfo = {id: daniel, name: 'Daniel Mercer', title: 'Group CFO'};
+  const helix = {id: omar, name: 'Omar Haddad'};
+  assert.match(handoffConfirmationNote({kind: 'work', assignee: cfo, counterpart: null, contactId: amara, reportBack: true}),
+    /You have passed this to Daniel Mercer \(Group CFO\) and will report back to the Chairman directly\./);
+  assert.match(handoffConfirmationNote({kind: 'referral', assignee: cfo, counterpart: helix, contactId: omar, reportBack: true}),
+    /The Chairman has referred you to Daniel Mercer \(Group CFO\), who will be in touch with you shortly/);
+  assert.match(handoffConfirmationNote({kind: 'work', assignee: cfo, counterpart: null, contactId: daniel, reportBack: true}),
+    /This is now yours to handle, and you will report back/);
+  assert.match(handoffConfirmationNote({kind: 'work', assignee: cfo, counterpart: null, contactId: daniel, reportBack: true}),
+    /Do not claim it is already done/);
+});
+
+test('ages read naturally', () => {
+  assert.equal(ageLabel(now - 30e3, now), 'just now');
+  assert.equal(ageLabel(now - 60 * 60e3, now), '1 hour ago');
+  assert.equal(ageLabel(now - 3 * 86400e3, now), '3 days ago');
+});
+
+test('the Chairman’s phone never receives his people’s private lives, but keeps what concerns him', () => {
+  const full = {
+    events: [{kind: 'colleague-message'}, {kind: 'character-goal-created'}, {kind: 'executive-message-received'}, {kind: 'colleague-call-reported'}, {kind: 'handoff-reported'}],
+    worldConversations: [{id: 1}], worldConversationMessages: [{id: 2}], colleagueCalls: [{id: 3}],
+    characterMemories: [{id: 4}], characterGoals: [{id: 5}], characterRelationships: [{id: 6}], characterRelationshipEvents: [{id: 7}],
+    messages: [{id: 8}], contacts: [{id: 9}]
+  };
+  const view = chairmanView(full);
+  assert.deepEqual(view.events.map(e => e.kind), ['executive-message-received', 'colleague-call-reported', 'handoff-reported']);
+  for (const key of ['worldConversations', 'worldConversationMessages', 'colleagueCalls', 'characterMemories', 'characterGoals', 'characterRelationships', 'characterRelationshipEvents'])
+    assert.deepEqual(view[key], [], key);
+  assert.deepEqual(view.messages, [{id: 8}]);
+  assert.equal(chairmanView(null), null);
+  assert.equal(chairmanSeesEvent('colleague-call-completed'), false);
+  assert.deepEqual(chairmanPushKinds(['colleague-message', 'loan-overdue', 'character-decision']), ['loan-overdue']);
+});

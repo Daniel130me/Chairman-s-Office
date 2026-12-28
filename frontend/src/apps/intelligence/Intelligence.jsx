@@ -101,22 +101,6 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
         ))}
       </div>
       <div className="content-section">
-        <h3>Independent character agendas</h3>
-        {(state.characterGoals || [])
-          .filter(g => g.status === 'active')
-          .map(g => (
-            <div className="detail-section" key={g.id}>
-              <b>
-                {g.character_name} · {g.title}
-              </b>
-              <p>
-                {g.goal_type} · {g.priority} · {g.progress}% progress
-              </p>
-              <RichText text={g.description} />
-            </div>
-          ))}
-      </div>
-      <div className="content-section">
         <h3>Relationship developments</h3>
         {(state.relationshipOutcomes || []).map(r => (
           <div className="detail-section" key={r.id}>
@@ -125,25 +109,6 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
             <p>
               Trust {r.before_state.trust} → {r.after_state.trust} · Tension {r.before_state.tension} →{' '}
               {r.after_state.tension}
-            </p>
-          </div>
-        ))}
-      </div>
-      <div className="content-section">
-        <h3>Character-to-character relationship changes</h3>
-        {(state.characterRelationshipEvents || []).map(e => (
-          <div className="detail-section" key={e.id}>
-            <b>
-              {e.from_name} → {e.to_name}
-            </b>
-            <p>
-              {e.event_type} · {shortDate(e.created_at)}
-            </p>
-            <RichText text={e.reason} />
-            <p>
-              Trust {e.before_state.trust} → {e.after_state.trust} · Respect {e.before_state.respect} →{' '}
-              {e.after_state.respect} · Loyalty {e.before_state.loyalty} → {e.after_state.loyalty} · Tension{' '}
-              {e.before_state.tension} → {e.after_state.tension}
             </p>
           </div>
         ))}

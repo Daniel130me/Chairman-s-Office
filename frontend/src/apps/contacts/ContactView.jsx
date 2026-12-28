@@ -1,24 +1,17 @@
 import { useState } from 'react';
 import RichText from '../../RichText.jsx';
-import { previewText } from '../../rich-text.mjs';
-import { Phone, MessageCircle, ChevronRight, Headphones } from 'lucide-react';
+import { Phone, MessageCircle, Headphones } from 'lucide-react';
 import { shortDate } from '../../api.js';
 import { PerformanceCard } from '../employees/PerformanceCard.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
 import { Primary } from '../../ui/Primary.jsx';
-export function ContactView({ c, state, onBack, onCall, onMessage, onVoice, onOpenGroup }) {
+export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
   const [edit, setEdit] = useState(false),
     [voice, setVoice] = useState(c.voice_id || ''),
     [assistant, setAssistant] = useState(c.vapi_assistant_id || '');
   if (!c) return <Empty title="Contact unavailable" />;
-  const memories = (state?.characterMemories || []).filter(m => m.contact_id === c.id);
-  const goals = (state?.characterGoals || []).filter(g => g.contact_id === c.id);
-  const relationships = (state?.characterRelationships || []).filter(r => r.from_contact_id === c.id);
-  const colleagueInteractions = (state?.colleagueCalls || [])
-    .filter(call => call.caller_id === c.id || call.recipient_id === c.id)
-    .sort((a, b) => new Date(b.started_at) - new Date(a.started_at));
   return (
     <>
       <AppHeader title="Contact" back={onBack} />
@@ -88,93 +81,6 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice, onOp
       <div className="content-section">
         <h3>Performance &amp; reputation</h3>
         <PerformanceCard p={(state?.characterPerformance || []).find(p => p.id === c.id)} />
-      </div>
-      <div className="content-section">
-        <h3>Internal calls with other executives</h3>
-        {colleagueInteractions.map(call => {
-          const otherId = call.caller_id === c.id ? call.recipient_id : call.caller_id;
-          const other = state.contacts.find(person => person.id === otherId);
-          const conversation = state.worldConversations?.find(item => item.id === call.conversation_id);
-          return (
-            <button
-              className="agenda-row"
-              key={call.id}
-              onClick={() => conversation && onOpenGroup(conversation)}
-            >
-              <div className="row-copy">
-                <b>
-                  {call.caller_id === c.id ? 'Called' : 'Received a call from'}{' '}
-                  {other?.name || 'another executive'}
-                </b>
-                <small>
-                  {shortDate(call.started_at)} · {call.status} · Open transcript
-                </small>
-              </div>
-              <ChevronRight size={18} />
-            </button>
-          );
-        })}
-        {!colleagueInteractions.length && (
-          <p className="subtle">No internal colleague calls involving this person have been recorded yet.</p>
-        )}
-      </div>
-      <div className="content-section">
-        <h3>Independent goals</h3>
-        {goals.map(g => (
-          <div className="detail-section" key={g.id}>
-            <b>{g.title}</b>
-            <p>
-              {g.goal_type} · {g.priority} · {g.status} · {g.progress}% progress
-            </p>
-            <RichText text={g.description} />
-            <small>{previewText(g.rationale)}</small>
-          </div>
-        ))}
-        {!goals.length && (
-          <p className="subtle">
-            No durable goals have been recorded yet. The character agenda engine will develop these over time.
-          </p>
-        )}
-      </div>
-      <div className="content-section">
-        <h3>Relationships from {c.name.split(' ')[0]}'s perspective</h3>
-        {relationships.map(r => (
-          <div className="detail-section" key={r.id}>
-            <b>
-              {r.to_name} · {r.relationship_label}
-            </b>
-            <p>
-              Trust {r.trust}/100 · Respect {r.respect}/100 · Loyalty {r.loyalty}/100
-            </p>
-            <p>
-              Tension {r.tension}/100 · Familiarity {r.familiarity}/100
-            </p>
-          </div>
-        ))}
-        {!relationships.length && (
-          <p className="subtle">No private character-to-character relationship has been established yet.</p>
-        )}
-      </div>
-      <div className="content-section">
-        <h3>Durable memories</h3>
-        {memories.map(m => (
-          <div className="detail-section" key={m.id}>
-            <b>
-              {m.memory_type} · {m.epistemic_status}
-            </b>
-            <RichText text={m.content} />
-            <small>
-              {m.sensitivity} · Confidence {Math.round(Number(m.confidence) * 100)}% ·{' '}
-              {shortDate(m.occurred_at)}
-            </small>
-          </div>
-        ))}
-        {!memories.length && (
-          <p className="subtle">
-            No durable memories have been extracted yet. Conversations, calls and meetings can add memories
-            over time.
-          </p>
-        )}
       </div>
       {edit && (
         <div className="detail-section">

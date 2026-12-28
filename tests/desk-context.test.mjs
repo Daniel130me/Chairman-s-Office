@@ -20,7 +20,8 @@ test('grounding rules stop recaps being treated as records and stop guessing',()
 test('character prompts include grounding and label call recaps as memory, not records',()=>{
   const world=readFileSync(new URL('../backend/src/world.mjs',import.meta.url),'utf8');
   assert.match(world,/groundingContext\(\{userId:user.id/);
-  assert.match(world,/\[economy,assigned,externalContext,grounding\]=await Promise.all/);
+  assert.match(world,/\[economy,assigned,externalContext,grounding,handoffs\]=await Promise.all/);
+  assert.match(world,/handoffContext\(user\.id,contact\.id\)/);
   assert.match(world,/your memory, not records; may contain mistakes/);
   assert.doesNotMatch(world,/' Previous calls: '/);
 });
