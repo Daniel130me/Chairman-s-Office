@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {mayBeGroupMeeting, parseGroupMeeting, meetingStart, resolveAttendees, MAX_MEETING_ATTENDEES} from '../lib/group-meetings.mjs';
+
+const staff = [
+  {id: 'a', name: 'Amara Okafor', title: 'Chief of Staff', company_name: 'Node 71 Technology'},
+  {id: 'd', name: 'Daniel Mercer', title: 'Group CFO', company_name: 'Node 71 Technology'},
+  {id: 'n', name: 'Nadia Mensah', title: 'Chief Operating Officer', company_name: 'Node 71 Finance'}
+];
+
+test('only group meeting requests reach the parser', () => {
+  assert.ok(mayBeGroupMeeting('Set up a meeting with all the executives tomorrow at 10'));
+  assert.ok(mayBeGroupMeeting('Call a town hall for everyone at Node 71 Finance'));
+  assert.equal(mayBeGroupMeeting('How did the Helix review go?'), false);
+  assert.equal(mayBeGroupMeeting('Thanks, that is all'), false);
+});
+
+test('the parser output is validated', () => {
+  assert.deepEqual(parseGroupMeeting({isGroupMeeting: false}), {isGroupMeeting: false});
+  assert.equal(parseGroupMeeting({isGroupMeeting: true, title: '', attendees: ['everyone']}), null);
+  assert.equal(parseGroupMeeting({isGroupMeeting: true, title: 'Review', attendees: []}), null);
+  const parsed = parseGroupMeeting({isGroupMeeting: true, title: 'Progress review', attendees: ['everyone'], startsAt: '', durationMinutes: 500});
+  assert.equal(parsed.durationMinutes, 120);
+  assert.equal(parseGroupMeeting({isGroupMeeting: true, title: 'x', attendees: ['everyone']}).durationMinutes, 45);
+});
+
+test('attendees resolve from everyone, a company, names and roles', () => {
+  assert.deepEqual(resolveAttendees(['everyone'], staff).map(p => p.id), ['a', 'd', 'n']);
+  assert.deepEqual(resolveAttendees(['company:Node 71 Finance'], staff).map(p => p.id), ['n']);
+  assert.deepEqual(resolveAttendees(['Daniel Mercer', 'the CFO', 'Chief Operating Officer'], staff).map(p => p.id), ['d', 'n']);
+  const many = Array.from({length: 15}, (_, i) => ({id: 'p' + i, name: 'P ' + i, title: 'T', company_name: 'C'}));
+  assert.equal(resolveAttendees(['everyone'], many).length, MAX_MEETING_ATTENDEES);
+});
+
+test('a named time is kept; otherwise the next full hour at least an hour away', () => {
+  const now = Date.parse('2026-12-28T13:34:00Z');
+  assert.equal(meetingStart('2026-12-29T10:00:00+01:00', now), '2026-12-29T09:00:00.000Z');
+  assert.equal(meetingStart('', now), '2026-12-28T15:00:00.000Z');
+  assert.equal(meetingStart('2027-06-01T10:00:00Z', now), '2026-12-28T15:00:00.000Z'); // too far ahead
+  assert.equal(meetingStart('2026-12-28T13:31:00Z', now), new Date(now).toISOString()); // "now"
+});
+
+test('texts are checked for a group meeting before the one-to-one calendar flow', () => {
+  const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
+  assert.ok(world.indexOf('routeGroupMeeting({user') < world.indexOf('handleChiefOfStaffCalendarRequest({user'));
+  assert.match(world, /slice\(0,MAX_MEETING_ATTENDEES\)/);
+  assert.match(readFileSync(new URL('../lib/auto-payroll.mjs', import.meta.url), 'utf8'), /operationKey: 'payroll-report:'/);
+});

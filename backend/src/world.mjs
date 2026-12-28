@@ -42,6 +42,7 @@ import {humanizeCharacterText,HUMAN_VOICE_RULES} from '../../lib/human-voice.mjs
 import {groundingContext} from '../../lib/desk-context.mjs';
 import {handoffContext,routeChairmanText} from '../../lib/chairman-handoffs.mjs';
 import {standingOrdersText} from '../../lib/standing-orders.mjs';
+import {routeGroupMeeting,MAX_MEETING_ATTENDEES} from '../../lib/group-meetings.mjs';
 import {chairmanView} from '../../lib/chairman-visibility.mjs';
 import {buildVoicePrompt} from '../../lib/voice-prompt.mjs';
 const internal=[['Amara Okafor','Chief of Staff','Measured, perceptive and fiercely discreet','Protect the Chairman’s time and long-term reputation'],['Daniel Mercer','Group CFO','Precise, skeptical and analytically rigorous','Preserve liquidity and challenge weak forecasts'],['Nadia Mensah','Chief Operating Officer','Pragmatic, decisive and direct','Keep subsidiaries performing and execution realistic'],['Julian Hart','General Counsel','Calm, exacting and cautious','Prevent reputational and contractual exposure'],['Sophia Vale','Group Strategy Director','Creative, ambitious and competitive','Pursue defensible expansion opportunities'],['Marcus Reid','Board Chair','Independent and challenging','Ensure accountability and shareholder discipline'],['Grace Okafor','Group Human Resources Director','Empathetic, observant and firm','Build a capable workforce and protect fair employment practices'],['Maya Okoye','Chief Security Officer','Alert, disciplined and discreet','Protect people, information and company assets'],['Rafael Chen','Internal Audit Director','Methodical, independent and evidence-led','Identify control weaknesses and investigate irregularities'],['Tunde Adebayo','Chief Commercial Officer','Persuasive, commercially minded and competitive','Grow customer relationships and improve deal quality']];
@@ -150,22 +151,24 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
   await sql('INSERT INTO messages(id,user_id,world_id,contact_id,direction,channel,body,source_call_id,subject) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[outgoingId,user.id,w.id,c.id,'outgoing',sourceCallId?'missed-call':channel,body,sourceCallId,mailSubject]);
   if(sourceCallId&&c.availability&&c.availability!=='available')return {reply:null,delivery:'saved-no-reply'};
   const history=(await sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 12',[user.id,c.id])).reverse();
-  const calendarAction=channel==='chat'?await handleChiefOfStaffCalendarRequest({user,world:w,contact:c,history,body,outgoingId}).catch(error=>{console.error('[Calendar] coordination request failed',error.name||'Error');return {reply:'I couldn’t get that call set up, so nothing is booked yet. Can you ask me again?'};}):null;
+  // A meeting of several people becomes a Boardroom meeting before the one-to-one calendar flow sees it.
+  const groupMeeting=channel==='chat'?await routeGroupMeeting({user,world:w,contact:c,body,createMeeting}).catch(error=>{console.error('[Meetings] group meeting failed',error.name||'Error');return null;}):null;
+  const calendarAction=channel==='chat'&&!groupMeeting?await handleChiefOfStaffCalendarRequest({user,world:w,contact:c,history,body,outgoingId}).catch(error=>{console.error('[Calendar] coordination request failed',error.name||'Error');return {reply:'I couldn’t get that call set up, so nothing is booked yet. Can you ask me again?'};}):null;
   // Work handed to someone ("have the CFO look into it and get back to me", "talk to
   // my CFO about this") becomes a shared handoff before the narrower handlers below run.
-  const handoff=channel==='chat'&&!calendarAction?await routeChairmanText({user,world:w,contact:c,body,outgoingId}).catch(error=>{console.error('[Handoffs] routing failed',error.name||'Error');return null;}):null;
-  const delegatedAction=channel==='chat'&&!calendarAction&&!handoff?await handleDelegatedColleagueCall({user,world:w,contact:c,body,outgoingId}).catch(error=>{console.error('[Colleague call] delegation failed',error.name||'Error');return {reply:'I couldn’t make that call just now, so it hasn’t happened yet. Ask me again in a moment?'};}):null;
-  const callAction=calendarAction||delegatedAction||handoff?null:await handleCallIntent({userId:user.id,worldId:w.id,defaultContactId:c.id,text:body,actionKey:'message:'+outgoingId});
+  const handoff=channel==='chat'&&!calendarAction&&!groupMeeting?await routeChairmanText({user,world:w,contact:c,body,outgoingId}).catch(error=>{console.error('[Handoffs] routing failed',error.name||'Error');return null;}):null;
+  const delegatedAction=channel==='chat'&&!calendarAction&&!handoff&&!groupMeeting?await handleDelegatedColleagueCall({user,world:w,contact:c,body,outgoingId}).catch(error=>{console.error('[Colleague call] delegation failed',error.name||'Error');return {reply:'I couldn’t make that call just now, so it hasn’t happened yet. Ask me again in a moment?'};}):null;
+  const callAction=calendarAction||delegatedAction||handoff||groupMeeting?null:await handleCallIntent({userId:user.id,worldId:w.id,defaultContactId:c.id,text:body,actionKey:'message:'+outgoingId});
   let reply;
   if(calendarAction?.reply)reply=calendarAction.reply;
   else if(delegatedAction?.reply)reply=delegatedAction.reply;
   else if(callAction){
     reply=callAction.reply;
   }else{
-    const proposed=handoff?null:await classifyBusinessAction(user,c,body,'message:'+outgoingId).catch(error=>{console.warn('Business action classification unavailable',error.name||'error');return {clarification:'Sorry, I’m not sure exactly what you want me to do, so I haven’t acted on it yet. Can you put it another way?'};});
+    const proposed=handoff||groupMeeting?null:await classifyBusinessAction(user,c,body,'message:'+outgoingId).catch(error=>{console.warn('Business action classification unavailable',error.name||'error');return {clarification:'Sorry, I’m not sure exactly what you want me to do, so I haven’t acted on it yet. Can you put it another way?'};});
     if(proposed?.clarification)reply=proposed.clarification;
     else reply=await ask(
-      (await characterPrompt(user,c,history,w))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.':'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:''),
+      (await characterPrompt(user,c,history,w))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.':'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:''),
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
       {fallback:null}
     );
@@ -277,7 +280,7 @@ export async function finishCall(user,id,transcript,status='completed',failureRe
 export async function createMeeting(user,data){
  const w=await one('SELECT * FROM worlds WHERE user_id=$1',[user.id]);if(!w)throw Error('Empire unavailable');
  const title=String(data.title||'Leadership strategy discussion').trim().slice(0,140);
- const selected=Array.isArray(data.attendees)?[...new Set(data.attendees)].slice(0,8):[];
+ const selected=Array.isArray(data.attendees)?[...new Set(data.attendees)].slice(0,MAX_MEETING_ATTENDEES):[];
  if(!selected.length)throw Error('Select attendees');
  const c=await sql('SELECT id FROM contacts WHERE user_id=$1 AND id=ANY($2::uuid[])',[user.id,selected]);
  if(c.length!==selected.length)throw Error('One or more meeting attendees are unavailable.');
