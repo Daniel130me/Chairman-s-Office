@@ -70,6 +70,21 @@ async function requestGemini(system,prompt,signal,json,c,dispatch){
   const result=await response.json();await record('gemini',model,0,1,result.usageMetadata?.promptTokenCount,result.usageMetadata?.candidatesTokenCount);const parts=result.candidates?.[0]?.content?.parts||[];
   return parts.filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('')||null;
 }
+/**
+ * The reply text from an OpenAI-compatible completion. Gateways return it as a
+ * string, as a list of content parts, or in the older "text" field; all are read.
+ */
+export function completionText(result){
+  const choice=result?.choices?.[0];
+  const content=choice?.message?.content;
+  if(typeof content==='string'&&content.trim())return content;
+  if(Array.isArray(content)){
+    const joined=content.map(part=>typeof part==='string'?part:(part?.type==='text'||part?.type==='output_text')?part.text||'':'').join('');
+    if(joined.trim())return joined;
+  }
+  if(typeof choice?.text==='string'&&choice.text.trim())return choice.text;
+  return null;
+}
 async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
   const provider=definitions[name];
   const payload={model:c.model||provider.model,
@@ -98,7 +113,11 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
     markProviderFailure(name,response.status,code);
     return null;
   }
-  const result=await response.json();await record(name,payload.model,0,1,result.usage?.prompt_tokens,result.usage?.completion_tokens);return result.choices?.[0]?.message?.content||null;
+  const result=await response.json();await record(name,payload.model,0,1,result.usage?.prompt_tokens,result.usage?.completion_tokens);
+  const text=completionText(result);
+  // Log why a reply was empty (never its content), e.g. finish_reason "length" when reasoning used every token.
+  if(!text)console.warn('AI provider empty completion',name,String(result.choices?.[0]?.finish_reason||'none').slice(0,30));
+  return text;
 }
 // How long one provider may take. 14s keeps a reply to the Chairman prompt.
 // The free gateway's auto-routed models are slower; it gets longer only for

@@ -51,3 +51,12 @@ test('text replies try the patient free gateway first; calls keep the fast order
   const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
   assert.match(world, /\{fallback:null,patient:true\}/);
 });
+
+test('reply text is read from every OpenAI-compatible shape', async () => {
+  const {completionText} = await import('../backend/src/ai.mjs');
+  assert.equal(completionText({choices: [{message: {content: 'Hi'}}]}), 'Hi');
+  assert.equal(completionText({choices: [{message: {content: [{type: 'text', text: 'Hel'}, {type: 'text', text: 'lo'}]}}]}), 'Hello');
+  assert.equal(completionText({choices: [{text: 'Legacy'}]}), 'Legacy');
+  assert.equal(completionText({choices: [{message: {content: null}, finish_reason: 'length'}]}), null);
+  assert.equal(completionText({}), null);
+});
