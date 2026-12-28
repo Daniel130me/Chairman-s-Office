@@ -3,7 +3,9 @@
 // offline page, the install manifest and push notifications.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {readFrontendSource} from './frontend-source.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -26,3 +28,40 @@ for (const [label, source] of Object.entries(playerFacingSources)) {
     assert.equal(match, null, match ? `found "${match[0]}" near: ${visible.slice(Math.max(0, match.index - 60), match.index + 60)}` : '');
   });
 }
+
+// The companies, models and services behind the phone must never appear on a screen
+// the player reads in play. Owner configuration lives in Settings and is exempt, as
+// is code that never renders (imports, comments, console diagnostics).
+// Call-failure and call-log wording is checked at runtime in vapi-client-errors and
+// call-summary-rules tests, because those strings are built in lib/.
+const PROVIDER_NAMES = /\b(vapi|groq|openai|deepgram|kokoro|elevenlabs|gemini|anthropic|claude|gpt-[\w.]+|llm|api usage)\b/i;
+const IN_PLAY_ROOTS = ['apps', 'shell', 'ui', 'auth'];
+const OWNER_CONFIGURATION = /[\\/]apps[\\/]settings[\\/]/;
+
+function inPlaySources() {
+  const files = [];
+  const walk = dir => {
+    for (const entry of readdirSync(dir, {withFileTypes: true})) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.(jsx?|mjs)$/.test(entry.name) && !OWNER_CONFIGURATION.test(path)) files.push(path);
+    }
+  };
+  for (const root of IN_PLAY_ROOTS) walk(fileURLToPath(new URL('../frontend/src/' + root + '/', import.meta.url)));
+  return files.sort();
+}
+
+/** Removes code the player never sees: comments, import lines and console diagnostics. */
+const renderedOnly = source => source
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/^\s*\/\/.*$/gm, '')
+  .replace(/^import .*$/gm, '')
+  .replace(/console\.(?:log|info|warn|error|debug)\([^)]*\)/g, '');
+
+test('in-play screens never name the providers behind the phone', () => {
+  for (const path of inPlaySources()) {
+    const visible = renderedOnly(readFileSync(path, 'utf8'));
+    const match = visible.match(PROVIDER_NAMES);
+    assert.equal(match, null, match ? `${path}: found "${match[0]}" near: ${visible.slice(Math.max(0, match.index - 60), match.index + 60)}` : '');
+  }
+});

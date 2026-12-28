@@ -3,7 +3,11 @@ import { Phone, PhoneOff, Mic, MicOff, Volume2, VolumeX, ClipboardList } from 'l
 import Vapi from '@vapi-ai/web';
 import { buildVapiCallConfig } from '../../lib/vapi-call-config.mjs';
 import { BUILT_VERSION, isStale, liveVersion } from '../../lib/app-version.mjs';
-import { describeVapiFailure, formatVapiStage } from '../../lib/vapi-client-errors.mjs';
+import {
+  describeVapiFailure,
+  callScreenStatus,
+  MID_CALL_WARNING_MESSAGE,
+} from '../../lib/vapi-client-errors.mjs';
 import { authClient } from '../../lib/auth/client.js';
 import { api, toUint8 } from './api.js';
 import { playRing, stopRing, clickTone } from './sound.js';
@@ -59,7 +63,7 @@ import {
   appBadges,
   nextAgendaItem,
   phoneNotifications,
-  recentAppSummary,
+  recentAppSummaries,
   rememberRecentApp,
   wealthSummary,
   weatherSummary,
@@ -739,9 +743,7 @@ function App({}) {
         // tear down a call that has already connected for a recoverable warning.
         if (failure.recoverable) return;
         if (callConnectedRef.current) {
-          notify(
-            'A voice-service warning occurred. The call is still active; hang up and retry if audio stops.',
-          );
+          notify(MID_CALL_WARNING_MESSAGE);
           return;
         }
         failVapiConnection(event);
@@ -1336,7 +1338,7 @@ function App({}) {
           {showRecents && (
             <RecentApps
               recents={recents}
-              summaryFor={id => recentAppSummary(id, world, pending)}
+              summaries={recentAppSummaries(world, pending)}
               onOpen={id => go(id)}
               onCloseApp={id => setRecents(r => r.filter(x => x !== id))}
               onCloseAll={() => {
@@ -1378,11 +1380,7 @@ function App({}) {
               <div className="call-top">
                 <small>{call.live ? 'CONNECTED' : 'EXECUTIVE LINE'}</small>
                 <span aria-live="polite">
-                  {call.live
-                    ? 'Live voice conversation'
-                    : call.connectionStage
-                      ? formatVapiStage(call.connectionStage)
-                      : 'Requesting microphone and starting live audio'}
+                  {call.live ? 'Live voice conversation' : callScreenStatus(call.connectionStage)}
                 </span>
               </div>
               <div className="caller-ident">

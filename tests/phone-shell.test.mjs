@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appBadges, nextAgendaItem, weatherSummary, wealthSummary, phoneNotifications,
-  rememberRecentApp, shortAge, recentAppSummary, agendaTimeLabel, HOME_APPS, DOCK_APPS, MAX_RECENT_APPS
+  rememberRecentApp, shortAge, recentAppSummary, recentAppSummaries, agendaTimeLabel, HOME_APPS, DOCK_APPS, MAX_RECENT_APPS
 } from '../frontend/src/shell/home-data.js';
 
 const NOW = Date.parse('2026-12-18T21:47:00Z');
@@ -101,6 +101,20 @@ test('recent-app cards describe what is waiting', () => {
   assert.equal(recentAppSummary('mail', world), 'No unread mail');
   assert.equal(recentAppSummary('approvals', {actionRequests: [{status: 'pending'}]}), '1 waiting for your decision');
   assert.equal(recentAppSummary('news', world), '');
+});
+
+test('recent-app summaries are built once for every card, leaving out apps with nothing to say', () => {
+  const world = {messages: [
+    {channel: 'sms', direction: 'incoming', body: 'Undated'},
+    {channel: 'sms', direction: 'incoming', body: 'Latest', created_at: minutesAgo(2)},
+    {channel: 'email', direction: 'incoming', body: 'Mail body', created_at: minutesAgo(1)}
+  ]};
+  const summaries = recentAppSummaries(world, [{id: 'i1'}]);
+  assert.equal(summaries.messages, 'Latest');
+  assert.equal(summaries.mail, '1 unread');
+  assert.equal(summaries.phone, 'Incoming call waiting');
+  assert.equal('news' in summaries, false);
+  assert.deepEqual(recentAppSummaries(), {mail: 'No unread mail', approvals: 'Nothing waiting'});
 });
 
 test('home screen and dock never show the same app twice', () => {

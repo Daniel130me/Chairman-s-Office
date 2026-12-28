@@ -13,3 +13,4 @@ frontend/dist/
 .env.local
 .env.*.local
 node_modules/
+/.swc

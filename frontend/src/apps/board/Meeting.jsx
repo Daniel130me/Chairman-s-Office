@@ -33,8 +33,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
     [recoverable, setRecoverable] = useState(null),
     [debateSource, setDebateSource] = useState(null);
   const [streamingAvailable, setStreamingAvailable] = useState(false),
-    [progressiveAudio, setProgressiveAudio] = useState(false),
-    [audioLatency, setAudioLatency] = useState(null);
+    [progressiveAudio, setProgressiveAudio] = useState(false);
   const micInterruption = useRef(null),
     latencyRound = useRef(null),
     holdAuto = useRef(false);
@@ -57,7 +56,10 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
     const sample = latencyRound.current;
     if (sample && sample.roundId === turn.round_id && !sample.recorded) {
       sample.recorded = true;
-      setAudioLatency(Math.round(performance.now() - sample.startedAt));
+      console.info(
+        '[meeting] first reply audio after submission (ms)',
+        Math.round(performance.now() - sample.startedAt),
+      ); /* Diagnostic only: timing never appears on the player's screen. */
     }
   }
   const mic = useMeetingMic({
@@ -369,7 +371,6 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
     pollToken.current++;
     setBusy(true);
     const startedAt = performance.now();
-    setAudioLatency(null);
     latencyRound.current = null;
     try {
       const result = await api('/meetings/' + m.id + '/speak', { method: 'POST', body: payload });
@@ -465,18 +466,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
         <div className="meeting-note">
           PRIVATE & CONFIDENTIAL · {members.length} PARTICIPANTS ·{' '}
           {voiceEnabled ? 'VOICE PLAYBACK ON' : 'VOICE PLAYBACK OFF'}
-          {voice.speaker
-            ? ' · ' +
-              (voice.mode === 'loading'
-                ? 'CONNECTING AUDIO'
-                : voice.mode === 'provider'
-                  ? 'EXECUTIVE AUDIO'
-                  : 'DEVICE AUDIO')
-            : ''}
           {(voice.speaker || currentRound) && <button onClick={takeFloor}>Take the floor</button>}
-          {audioLatency !== null && (
-            <small> · First reply audio after submission: {(audioLatency / 1000).toFixed(1)}s</small>
-          )}
         </div>
         {turns.map(t => (
           <div className="speaker-turn" key={t.id}>
@@ -577,7 +567,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
                 checked={overlapEnabled}
                 onChange={e => setOverlapEnabled(e.target.checked)}
               />{' '}
-              Natural brief interjections (experimental audio overlap)
+              Let executives cut in briefly
             </label>
           </div>
           {debateSource && members.length > 1 && !busy && !voice.speaker && (
@@ -632,7 +622,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
                     await confirm({
                       title: 'Turn on the hands-free mic?',
                       message:
-                        'Detected speech is sent to the configured speech transcription provider (Groq). Only the transcribed text is recorded in this meeting. Headphones are recommended to reduce echo. The microphone stops when you leave this screen.',
+                        'The board will hear you without you pressing a button. What you say is written into the meeting minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom.',
                       confirmLabel: 'Turn on',
                     })
                   )
@@ -650,7 +640,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
                       await confirm({
                         title: 'Turn on the streaming mic?',
                         message:
-                          'Microphone audio, including ambient sound while connected, is sent directly to OpenAI for live transcription. Only the confirmed transcript is saved in your meeting. API usage may incur charges. Headphones are recommended. The microphone disconnects when you leave or hide the app.',
+                          'Your microphone stays open and the board follows you word by word, including background sound while it is on. Only what you finish saying goes into the minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom or put the phone away.',
                         confirmLabel: 'Turn on',
                       })
                     )

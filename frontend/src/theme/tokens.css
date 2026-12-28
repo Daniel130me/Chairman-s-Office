@@ -61,4 +61,17 @@
   --attention:#f5c46b;
   --danger:#d9534f;
   --focus-ring:#8fb2ff;
+
+  /* Colour: light sheets that slide up over an app (forms and confirmations). */
+  --scrim:rgba(8,10,18,.45);
+  --surface-sheet:#ffffff;
+  --surface-input:#f8f9fb;
+  --border-on-light:#cdd3dd;
+  --handle-on-light:#d5d8df;
+  --text-on-light:#14161b;
+  --text-on-light-muted:#3a3f4a;
+  --text-on-light-soft:#5b606b;
+  --surface-app-light:#f6f6f8;
+  --border-app-light:#ecedf1;
+  --surface-recents:#10131f;
 }

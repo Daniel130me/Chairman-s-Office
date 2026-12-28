@@ -104,26 +104,32 @@ export function shortAge(at, now = Date.now()) {
 }
 
 /**
- * One line describing an app's current state, shown on its Recent apps card.
- * Falls back to the app's own name when there is nothing specific to say.
+ * One line per app describing its current state, for the Recent apps cards.
+ * Works through the world once for all cards (the card list calls it per render,
+ * not per card). Apps with nothing specific to say are absent from the result.
  */
-export function recentAppSummary(appId, world = {}, pendingInvites = []) {
-  const incomingTexts = list(world.messages)
-    .filter(m => m.direction === 'incoming' && m.channel !== 'email')
-    .sort((a, b) => (toTime(b.created_at) ?? 0) - (toTime(a.created_at) ?? 0));
-  switch (appId) {
-    case 'messages': return incomingTexts[0]?.body || '';
-    case 'mail': {
-      const unread = appBadges(world, pendingInvites).mail || 0;
-      return unread ? `${unread} unread` : 'No unread mail';
-    }
-    case 'approvals': {
-      const pending = appBadges(world, pendingInvites).approvals || 0;
-      return pending ? `${pending} waiting for your decision` : 'Nothing waiting';
-    }
-    case 'phone': return list(pendingInvites).length ? 'Incoming call waiting' : '';
-    default: return '';
+export function recentAppSummaries(world = {}, pendingInvites = []) {
+  // Newest incoming text: a single pass, no sort over the whole message history.
+  let newestText = null, newestAt = -Infinity;
+  for (const m of list(world.messages)) {
+    if (m.direction !== 'incoming' || m.channel === 'email') continue;
+    const at = toTime(m.created_at) ?? 0;
+    if (at > newestAt) { newestAt = at; newestText = m; }
   }
+  const badges = appBadges(world, pendingInvites);
+  const unread = badges.mail || 0, pending = badges.approvals || 0;
+  const summaries = {
+    messages: newestText?.body || '',
+    mail: unread ? `${unread} unread` : 'No unread mail',
+    approvals: pending ? `${pending} waiting for your decision` : 'Nothing waiting',
+    phone: list(pendingInvites).length ? 'Incoming call waiting' : ''
+  };
+  return Object.fromEntries(Object.entries(summaries).filter(([, text]) => text));
+}
+
+/** One app's Recent apps line; '' when there is nothing specific to say. */
+export function recentAppSummary(appId, world = {}, pendingInvites = []) {
+  return recentAppSummaries(world, pendingInvites)[appId] || '';
 }
 
 /**

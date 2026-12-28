@@ -180,7 +180,7 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice, onOp
         <div className="detail-section">
           <h3>Personal voice identity</h3>
           <label>
-            Dedicated Vapi assistant ID
+            Call assistant ID
             <input
               value={assistant}
               onChange={e => setAssistant(e.target.value)}
