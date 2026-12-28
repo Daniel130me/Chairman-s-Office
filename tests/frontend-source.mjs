@@ -19,3 +19,12 @@ function listSources(dir){
 export function readFrontendSource(){
   return listSources(FRONTEND_ROOT).sort().map(path=>readFileSync(path,'utf8')).join('\n');
 }
+
+/**
+ * Source with formatting whitespace removed around code punctuation, so a structure
+ * check such as /page==='calendar-event'/ matches however the file is formatted.
+ * Spaces between words (UI text, identifiers) are kept.
+ */
+export function compactCode(source){
+  return source.replace(/\s*(===|!==|=>|&&|\|\||[=:{}()[\],;?<>+])\s*/g,'$1');
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readFrontendSource} from './frontend-source.mjs';
+import {readFrontendSource,compactCode} from './frontend-source.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('legacy API domains remain available',()=>{const routes=read('lib/routes.mjs');for(const name of ['health','me','state','providers','world','messages','contacts','calls/start','invites','meetings','decisions','tenders','settings','push/public','push/subscribe'])assert.ok(routes.includes("'"+name+"'"),name);});
 test('auth does not grant access based on email alone',()=>{const code=read('lib/profile.mjs');assert.match(code,/emailVerified/);assert.match(code,/WHERE auth_user_id=\$1/);assert.match(code,/ON CONFLICT DO NOTHING/);assert.doesNotMatch(code,/WHERE email=/);});
@@ -11,7 +11,7 @@ test('accepting an invitation checks owner, contact, due time and status',()=>as
 
 test('voice calls use the saved executive identity and an in-world action tool',()=>{
   // Call settings now live in lib/vapi-call-config.mjs, shared with the validation script.
-  const app=readFrontendSource()+read('lib/vapi-call-config.mjs');
+  const app=compactCode(readFrontendSource()+read('lib/vapi-call-config.mjs'));
   const world=read('backend/src/world.mjs');
   const tools=read('lib/vapi-tools.mjs');
   assert.match(app,/character_name:contact\.name/);
@@ -52,7 +52,7 @@ test('legacy null engine-lock timestamps do not block world ticks',()=>{
   assert.match(migration,/UPDATE engine_control SET last_tick='-infinity' WHERE last_tick IS NULL/);
 });
 test('the Activity timeline is connected to the phone and its recorded sources',()=>{
-  const app=readFrontendSource();
+  const app=compactCode(readFrontendSource());
   const feed=read('frontend/src/activity-feed.js');
   assert.match(app,/buildActivityFeed/);
   // The pull-down shade links to the full timeline as "Notification history".
@@ -124,7 +124,7 @@ test('real-world intelligence refresh is connected to the durable world engine a
 
 test('calendar proposals and colleague delegation are persistent across messages, voice, phone and Activity',()=>{
  const world=read('backend/src/world.mjs'),calendar=read('lib/calendar-actions.mjs'),colleague=read('lib/colleague-calls.mjs');
- const app=readFrontendSource(),vapi=read('lib/vapi-tools.mjs'),schema=read('lib/economy-schema.mjs');
+ const app=compactCode(readFrontendSource()),vapi=read('lib/vapi-tools.mjs'),schema=read('lib/economy-schema.mjs');
  const feed=read('frontend/src/activity-feed.js'),history=read('lib/activity-history.mjs');
  assert.match(world,/handleDelegatedColleagueCall/);
  assert.match(world,/handleChiefOfStaffCalendarRequest/);
