@@ -93,6 +93,8 @@ test('provider settings: OpenAI uses max_completion_tokens; GPT-5.4 skips reason
 test('voice briefing caps heavy evidence and puts the desk before character detail',()=>{
   const world=readFileSync(new URL('../backend/src/world.mjs',import.meta.url),'utf8');
   assert.match(world,/characterPrompt\(user,c,history\.reverse\(\),w,\{voice:true\}\)/);
-  assert.match(world,/const VOICE_LIMITS=\{psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500\}/);
+  // Calls and texts share the same caps (uncapped text prompts were rejected as too large).
+  assert.match(world,/const PROMPT_LIMITS=\{psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:1800\}/);
+  assert.match(world,/const cap=key=>PROMPT_LIMITS\[key\];/);
   assert.match(world,/'\.',\n    voice\?grounding:'',/);
 });

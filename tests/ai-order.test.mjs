@@ -39,3 +39,19 @@ test('provider status follows the configured order and model names',async()=>{
     }
   }
 });
+
+test('the freeai provider is available by default and reads its key and model from the environment',async()=>{
+  const previous={order:process.env.AI_ORDER,key:process.env.FREEAI_API_KEY,model:process.env.FREEAI_MODEL};
+  try{
+    delete process.env.AI_ORDER;
+    assert.ok(providerOrder().includes('freeai'));
+    process.env.AI_ORDER='freeai';
+    process.env.FREEAI_API_KEY='test-key';
+    delete process.env.FREEAI_MODEL;
+    assert.deepEqual(await aiStatus(null),[{name:'freeai',model:'auto/coding:free',configured:true}]);
+  }finally{
+    for(const [name,value] of [['AI_ORDER',previous.order],['FREEAI_API_KEY',previous.key],['FREEAI_MODEL',previous.model]]){
+      if(value===undefined)delete process.env[name];else process.env[name]=value;
+    }
+  }
+});

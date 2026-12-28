@@ -6,9 +6,11 @@ const definitions={
   zai:{url:'https://api.z.ai/api/paas/v4/chat/completions',model:'glm-4.7-flash'},
   mistral:{url:'https://api.mistral.ai/v1/chat/completions',model:'mistral-small-latest'},
   openrouter:{url:'https://openrouter.ai/api/v1/chat/completions',model:'openai/gpt-4o-mini'},
-  openai:{url:'https://api.openai.com/v1/chat/completions',model:'gpt-4.1-mini'}
+  openai:{url:'https://api.openai.com/v1/chat/completions',model:'gpt-4.1-mini'},
+  // OpenAI-compatible gateway; its free auto-routing model needs no paid credit.
+  freeai:{url:'https://www.freeai.com/api/v1/chat/completions',model:'auto/coding:free'}
 };
-const defaultOrder=['groq','mistral','openrouter','openai','gemini'];
+const defaultOrder=['groq','mistral','openrouter','openai','freeai','gemini'];
 
 // Explicit server-only references also work in bundlers that rewrite env access.
 // Read at request time; never serialize a credential to a workflow argument.
@@ -20,6 +22,7 @@ function config(name){
     case 'mistral':return {key:process.env.MISTRAL_API_KEY,model:process.env.MISTRAL_MODEL};
     case 'openrouter':return {key:process.env.OPENROUTER_API_KEY,model:process.env.OPENROUTER_MODEL};
     case 'openai':return {key:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL};
+    case 'freeai':return {key:process.env.FREEAI_API_KEY,model:process.env.FREEAI_MODEL};
     default:return {};
   }
 }
@@ -86,7 +89,13 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
     delete payload.response_format;
     response=await send();
   }
-  if(!response.ok){console.warn('AI provider HTTP status',name,response.status);return null;}
+  if(!response.ok){
+    // The provider's own error code tells a spent quota (insufficient_quota) from a
+    // passing rate limit (rate_limit_exceeded). Only the code is logged, never the body.
+    const code=await response.json().then(body=>body?.error?.code||body?.error?.type||'',()=>'');
+    console.warn('AI provider HTTP status',name,response.status,String(code).slice(0,60));
+    return null;
+  }
   const result=await response.json();await record(name,payload.model,0,1,result.usage?.prompt_tokens,result.usage?.completion_tokens);return result.choices?.[0]?.message?.content||null;
 }
 export async function ask(system,prompt,{fallback='',json=false,validate}={}){
