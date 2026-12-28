@@ -133,10 +133,7 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
                         </button>
                       ))}
                     </div>
-                    <small>
-                      Select one option. Amara will confirm it with {proposal.contact_name}. Nothing is booked
-                      until they agree and the confirmation is recorded.
-                    </small>
+                    <small>Pick a time. Amara will confirm it with {proposal.contact_name.split(' ')[0]}.</small>
                   </div>
                 )}
                 {hasPreferred && (
@@ -157,12 +154,10 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
                   {proposal.status === 'coordinating'
                     ? 'Amara is speaking with ' + proposal.contact_name + '.'
                     : proposal.status === 'needs-chairman'
-                      ? 'Amara has reported back. The meeting still needs an agreed time.'
+                      ? 'Still needs a time.'
                       : hasPreferred
-                        ? 'Your preferred time is selected. Amara must confirm it with ' +
-                          proposal.contact_name +
-                          ' before an invitation is created.'
-                        : 'No appointment is booked yet.'}
+                        ? 'Waiting for ' + proposal.contact_name.split(' ')[0] + ' to confirm.'
+                        : 'Not booked yet.'}
                 </p>
                 <button
                   className="primary-btn"

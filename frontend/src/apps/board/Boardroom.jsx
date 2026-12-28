@@ -1,7 +1,17 @@
 import { BriefcaseBusiness, ChevronRight, Plus } from 'lucide-react';
-import { shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Empty } from '../../ui/Empty.jsx';
+/** "Tue 29 Dec, 10:00" in the phone's own time, like a calendar row. */
+function meetingWhen(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return (
+    d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) +
+    ', ' +
+    d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  );
+}
+
 export function Boardroom({ state, onBack, onOpen, onNew }) {
   return (
     <>
@@ -24,7 +34,8 @@ export function Boardroom({ state, onBack, onOpen, onNew }) {
             <div>
               <b>{m.title}</b>
               <small>
-                {shortDate(m.start_at)} · {m.status}
+                {meetingWhen(m.start_at)} · {(m.attendees || []).length} people
+                {m.status === 'concluded' ? ' · Concluded' : ''}
               </small>
             </div>
             <ChevronRight />

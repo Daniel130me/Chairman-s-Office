@@ -427,7 +427,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
         </button>
         <div>
           <b>{m.title}</b>
-          <small>{ended ? 'Meeting concluded' : 'Executive boardroom · conversational voice'}</small>
+          <small>{ended ? 'Meeting concluded' : 'In session'}</small>
         </div>
         <button
           className="icon-circle"
@@ -543,7 +543,6 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
           <button disabled={motionBusy} onClick={() => onChange()}>
             Refresh votes
           </button>
-          <p>Advisory votes do not authorize financial transactions or personnel changes.</p>
         </div>
         <div ref={chatEndRef} />
       </div>
@@ -559,7 +558,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
                   setAutoDebate(e.target.checked);
                 }}
               />{' '}
-              Let executives continue the debate automatically (up to two follow-ups)
+              Let them keep debating
             </label>
             <label>
               <input

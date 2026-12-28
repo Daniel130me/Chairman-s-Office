@@ -47,3 +47,12 @@ test('texts are checked for a group meeting before the one-to-one calendar flow'
   assert.match(world, /slice\(0,MAX_MEETING_ATTENDEES\)/);
   assert.match(readFileSync(new URL('../lib/auto-payroll.mjs', import.meta.url), 'utf8'), /operationKey: 'payroll-report:'/);
 });
+
+test('stale meeting requests lapse and the Chief of Staff never files one', async () => {
+  const source = readFileSync(new URL('../lib/calendar-actions.mjs', import.meta.url), 'utf8');
+  assert.match(source, /export const MEETING_REQUEST_EXPIRY_DAYS=7;/);
+  assert.match(source, /SET status='expired'/);
+  assert.match(source, /sender\.title===COORDINATOR_TITLE\)return null/);
+  const room = readFileSync(new URL('../frontend/src/apps/board/Meeting.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(room, /Advisory votes do not authorize|conversational voice/);
+});
