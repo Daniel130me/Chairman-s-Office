@@ -43,3 +43,13 @@ test('every place a character decides sees their orders and feelings', () => {
   assert.match(read('backend/src/world.mjs'), /standingOrdersText\(intelligence\.standingOrders\)/);
   assert.match(read('lib/migrate.mjs'), /standingOrdersSchema/);
 });
+
+test('a clear future rule is recognised even when it mentions calling', async () => {
+  const {setsFutureRule} = await import('../lib/chairman-handoff-rules.mjs');
+  assert.ok(setsFutureRule("Amara, from now on, whenever you call me and I can't pick up, send me a text"));
+  assert.ok(setsFutureRule('Every time a deal closes, copy Daniel'));
+  assert.equal(setsFutureRule('Call me in five minutes'), false);
+  assert.equal(setsFutureRule('Tell David to call me'), false);
+  const source = readFileSync(new URL('../lib/chairman-handoffs.mjs', import.meta.url), 'utf8');
+  assert.match(source, /if \(futureRule && \(!intent \|\| \['none', 'callback'\]\.includes\(intent\.action\)\)\)/);
+});
