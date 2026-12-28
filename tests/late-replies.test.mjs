@@ -24,3 +24,11 @@ test('live and late replies share one delivery path, and nothing says replies ar
     assert.doesNotMatch(read(f), /No reply is available right now/);
   }
 });
+
+test('missed-call follow-ups lapse after six hours, so a backlog never arrives weeks late', async () => {
+  const source = read('lib/missed-call-messages.mjs');
+  assert.match(source, /export const MISSED_CALL_FOLLOWUP_WINDOW_HOURS=6;/);
+  assert.match(source, /UPDATE invites SET followup_state='skipped'/);
+  assert.match(source, /UPDATE calls SET followup_state='skipped'/);
+  assert.match(read('backend/src/world.mjs'), /left\(body,2000\) AS report/);
+});

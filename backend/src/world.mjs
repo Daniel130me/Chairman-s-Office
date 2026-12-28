@@ -97,7 +97,9 @@ async function fullState(userId){const world=await one('SELECT * FROM worlds WHE
 const evidence=(value,limit)=>{const text=JSON.stringify(value??null);return limit&&text.length>limit?text.slice(0,limit)+'…(truncated)':text;};
 // Caps per evidence block, for calls and texts alike. Uncapped text prompts grew past
 // what the free and rate-limited providers accept (Groq HTTP 413), so replies failed.
-const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:1800};
+// documents: an executive must be able to walk the Chairman through a report they wrote
+// (reports are 120-300 word memos), so their latest two are carried in full.
+const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:4500};
 
 /** "Tuesday 29 December, 10:00" in the world's own timezone, the way people say times. */
 function localWhen(value,timezone){
@@ -115,7 +117,7 @@ async function characterPrompt(user,contact,history,world,{voice=false}={}){
     // Work the Chairman handed to, through or about this person: shared, not private.
     handoffContext(user.id,contact.id),
     // Reports this person filed: they wrote them, so they can discuss them.
-    sql('SELECT title,kind,left(body,700) AS excerpt,created_at FROM documents WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 3',[user.id,contact.id]),
+    sql('SELECT title,kind,left(body,2000) AS report,created_at FROM documents WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 2',[user.id,contact.id]),
     // Boardroom meetings this person is invited to: booked, so they can talk about them.
     sql("SELECT title,start_at FROM meetings WHERE user_id=$1 AND attendees ? $2::text AND status<>'concluded' AND start_at>now()-interval '2 hours' ORDER BY start_at LIMIT 5",[user.id,contact.id])
   ]);
