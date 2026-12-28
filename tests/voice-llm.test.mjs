@@ -74,12 +74,14 @@ test('tools are reduced to standard function fields',()=>{
   assert.deepEqual(standardTools(undefined),[]);
 });
 
-test('provider settings: OpenAI uses max_completion_tokens; reasoning models think briefly; fallback is minimal',()=>{
+test('provider settings: OpenAI uses max_completion_tokens; GPT-5.4 skips reasoning; other reasoning models think briefly; fallback is minimal',()=>{
   const base={messages:[{role:'system',content:'P'}],stream:true,stream_options:{include_usage:true},tools:[{type:'function',function:{name:'t'}}]};
   const openai=forProvider(base,{name:'openai',model:'gpt-5.4-mini-2026-03-17'});
   assert.equal(openai.max_completion_tokens,400);
   assert.equal(openai.max_tokens,undefined);
-  assert.equal(openai.reasoning_effort,'low');
+  assert.equal(openai.reasoning_effort,'none');
+  assert.equal(forProvider(base,{name:'openai',model:'gpt-5-mini'}).reasoning_effort,'low');
+  assert.equal(forProvider(base,{name:'openai',model:'o4-mini'}).reasoning_effort,'low');
   const groq=forProvider(base,{name:'groq',model:'openai/gpt-oss-20b'});
   assert.equal(groq.max_tokens,400);
   assert.equal(groq.reasoning_effort,'low');

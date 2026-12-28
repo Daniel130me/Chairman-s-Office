@@ -1,15 +1,24 @@
-import test from 'node:test';
+import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {acceptedMeetingSlot} from '../lib/colleague-calls.mjs';
 import {isMeetingProposalText,proposalAgenda} from '../lib/calendar-actions.mjs';
 const proposal={chairman_preferred_start_at:'2026-12-01T09:00:00.000Z',chairman_preferred_timezone:'Etc/GMT-1',chairman_preferred_timezone_label:'CET',proposal_text:'Omar offered tomorrow morning.'};
+// "Tuesday" in these turns is resolved against today's date, so the test runs on a
+// fixed clock: Saturday 28 Nov 2026, the week before the Tuesday 1 Dec slot.
+// Without it the test starts failing once that Tuesday is in the past.
+const FIXTURE_NOW=Date.parse('2026-11-28T12:00:00.000Z');
 test('only creates an invitation when the recipient accepts the Chairman-selected slot and the caller confirms it',()=>{
  const turns=[
   {speaker:'caller',body:'The Chairman prefers Tuesday at 10am CET. Can you confirm?'},
   {speaker:'recipient',body:'Tuesday at 10am CET works for me.'},
   {speaker:'caller',body:"Excellent. I'll confirm Tuesday at 10am CET."}
  ];
- assert.equal(acceptedMeetingSlot(turns,'The Chairman selected 2026-12-01T09:00:00.000Z CET.',proposal,'Africa/Lagos').startAt,'2026-12-01T09:00:00.000Z');
+ mock.timers.enable({apis:['Date'],now:FIXTURE_NOW});
+ try{
+  assert.equal(acceptedMeetingSlot(turns,'The Chairman selected 2026-12-01T09:00:00.000Z CET.',proposal,'Africa/Lagos')?.startAt,'2026-12-01T09:00:00.000Z');
+ }finally{
+  mock.timers.reset();
+ }
 });
 test('does not book an alternative time or a slot without Chairman approval',()=>{
  const alternative=[
