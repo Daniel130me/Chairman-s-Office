@@ -35,11 +35,19 @@ test('the daily limit counts answered calls, not failed attempts', () => {
   assert.equal((budget.match(/coalesce\(sum\(successes\),0\)::int n FROM autonomous_ai_usage/g) || []).length, 2);
   assert.doesNotMatch(budget, /sum\(attempts\)/);
   const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
-  assert.match(ai, /const order=orderForScope\(usableProviders\(await effectiveOrder\(\)\),aiInBackground\(\)\);/);
+  assert.match(ai, /const usable=usableProviders\(await effectiveOrder\(\)\);/);
 });
 
 test('background work leaves the fast free provider for live replies', async () => {
   const {orderForScope} = await import('../lib/provider-health.mjs');
   assert.deepEqual(orderForScope(['groq', 'freeai', 'openai'], true), ['freeai', 'openai', 'groq']);
   assert.deepEqual(orderForScope(['groq', 'freeai', 'openai'], false), ['groq', 'freeai', 'openai']);
+});
+
+test('text replies try the patient free gateway first; calls keep the fast order', async () => {
+  const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
+  assert.match(ai, /const order=patient\?patientOrder\(usable\):orderForScope\(usable,aiInBackground\(\)\);/);
+  assert.match(ai, /providerTimeoutMs\(name,patient\)/);
+  const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
+  assert.match(world, /\{fallback:null,patient:true\}/);
 });

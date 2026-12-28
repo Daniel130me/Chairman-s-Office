@@ -106,18 +106,24 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
 const PROVIDER_TIMEOUT_MS=14000;
 const SLOW_PROVIDER_BACKGROUND_TIMEOUT_MS=40000;
 const SLOW_PROVIDERS=new Set(['freeai']);
-function providerTimeoutMs(name){
-  return SLOW_PROVIDERS.has(name)&&aiInBackground()?SLOW_PROVIDER_BACKGROUND_TIMEOUT_MS:PROVIDER_TIMEOUT_MS;
+// patient: a reply the Chairman can wait a little for (a text, not a call). The slow
+// free gateway goes first with its longer time, as a person takes a moment to text back.
+function providerTimeoutMs(name,patient=false){
+  return SLOW_PROVIDERS.has(name)&&(patient||aiInBackground())?SLOW_PROVIDER_BACKGROUND_TIMEOUT_MS:PROVIDER_TIMEOUT_MS;
 }
-export async function ask(system,prompt,{fallback='',json=false,validate}={}){
-  const order=orderForScope(usableProviders(await effectiveOrder()),aiInBackground());
+export function patientOrder(order){
+  return [...order.filter(n=>SLOW_PROVIDERS.has(n)),...order.filter(n=>!SLOW_PROVIDERS.has(n))];
+}
+export async function ask(system,prompt,{fallback='',json=false,validate,patient=false}={}){
+  const usable=usableProviders(await effectiveOrder());
+  const order=patient?patientOrder(usable):orderForScope(usable,aiInBackground());
   let attempted=0;
   for(const name of order){
     const c=config(name);
     if(!c.key?.trim()){console.warn('AI provider not configured',name);continue;}
     attempted++;
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),providerTimeoutMs(name));
+    const timeout=setTimeout(()=>controller.abort(),providerTimeoutMs(name,patient));
     let ticket=null,outputCharacters=0,success=false;
     const dispatch=async fn=>{if(ticket)await finishProviderAttempt(ticket,0,false);ticket=null;ticket=await reserveProviderAttempt(name,system.length+prompt.length);await record(name,c.model||definitions[name].model,1,0);return fn();};
     try{

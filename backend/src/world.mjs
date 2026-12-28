@@ -180,7 +180,8 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
     else reply=await ask(
       (await characterPrompt(user,c,history,w))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.':'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:''),
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
-      {fallback:null}
+      // A text can take a moment to come back, like a busy person typing; a call cannot.
+      {fallback:null,patient:true}
     );
   }
 
