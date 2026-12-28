@@ -70,6 +70,8 @@ async function requestGemini(system,prompt,signal,json,c,dispatch){
   const result=await response.json();await record('gemini',model,0,1,result.usageMetadata?.promptTokenCount,result.usageMetadata?.candidatesTokenCount);const parts=result.candidates?.[0]?.content?.parts||[];
   return parts.filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('')||null;
 }
+/** Output room for thinking models on the free gateway. */
+const THINKING_MAX_TOKENS=Object.freeze({text:4000,json:6000});
 /**
  * The reply text from an OpenAI-compatible completion. Gateways return it as a
  * string, as a list of content parts, or in the older "text" field; all are read.
@@ -96,6 +98,11 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
     payload.reasoning_effort='low';
   }
   if(name==='zai')payload.thinking={type:'disabled'};
+  // Thinking models spend tokens reasoning before they answer. With a tight cap they
+  // stop at finish_reason "length" with no reply, so they get room to finish:
+  // the free gateway generously (it costs nothing), Groq's gpt-oss with brief reasoning.
+  if(name==='freeai')payload.max_tokens=json?THINKING_MAX_TOKENS.json:THINKING_MAX_TOKENS.text;
+  if(name==='groq'&&/gpt-oss/.test(payload.model)){payload.reasoning_effort='low';payload.max_tokens=json?2500:1500;}
   // Native JSON mode when supported; gateways/models may reject it, in which
   // case retry once without that optional field under the same time budget.
   if(json&&['groq','mistral','openrouter','openai'].includes(name))payload.response_format={type:'json_object'};

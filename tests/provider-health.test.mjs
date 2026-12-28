@@ -60,3 +60,10 @@ test('reply text is read from every OpenAI-compatible shape', async () => {
   assert.equal(completionText({choices: [{message: {content: null}, finish_reason: 'length'}]}), null);
   assert.equal(completionText({}), null);
 });
+
+test('thinking models get room to answer instead of stopping at the token cap', () => {
+  const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
+  assert.match(ai, /const THINKING_MAX_TOKENS=Object\.freeze\(\{text:4000,json:6000\}\);/);
+  assert.match(ai, /if\(name==='freeai'\)payload\.max_tokens=json\?THINKING_MAX_TOKENS\.json:THINKING_MAX_TOKENS\.text;/);
+  assert.match(ai, /payload\.reasoning_effort='low';payload\.max_tokens=json\?2500:1500;/);
+});
