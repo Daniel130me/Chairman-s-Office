@@ -55,7 +55,6 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
       });
       setSourceCallId(null);
       await onSent();
-      if (result.delivery === 'saved-no-reply') notify('Message saved. No reply is available right now.');
     } catch (e) {
       setText(msg);
       notify(e.message);

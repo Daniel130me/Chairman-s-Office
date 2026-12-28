@@ -102,7 +102,7 @@ const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memo
 async function characterPrompt(user,contact,history,world,{voice=false}={}){
   const cap=key=>PROMPT_LIMITS[key];
   // Independent reads run in parallel so call start-up and replies are not slowed down.
-  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments]=await Promise.all([
+  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings]=await Promise.all([
     contact.kind==='internal'&&['Group CFO','Chief Operating Officer','Chief of Staff'].includes(contact.title)?economySnapshot(user.id):null,
     sql("SELECT title,detail,status,outcome FROM business_tasks WHERE user_id=$1 AND assignee_id=$2 ORDER BY created_at DESC LIMIT 10",[user.id,contact.id]),
     realWorldDecisionContext(user.id,10),
@@ -110,7 +110,9 @@ async function characterPrompt(user,contact,history,world,{voice=false}={}){
     // Work the Chairman handed to, through or about this person: shared, not private.
     handoffContext(user.id,contact.id),
     // Reports this person filed: they wrote them, so they can discuss them.
-    sql('SELECT title,kind,left(body,700) AS excerpt,created_at FROM documents WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 3',[user.id,contact.id])
+    sql('SELECT title,kind,left(body,700) AS excerpt,created_at FROM documents WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 3',[user.id,contact.id]),
+    // Boardroom meetings this person is invited to: booked, so they can talk about them.
+    sql("SELECT title,start_at FROM meetings WHERE user_id=$1 AND attendees ? $2::text AND status<>'concluded' AND start_at>now()-interval '2 hours' ORDER BY start_at LIMIT 5",[user.id,contact.id])
   ]);
   const intelligence=await characterContext(user.id,contact.id,externalContext);
   return [
@@ -128,6 +130,7 @@ async function characterPrompt(user,contact,history,world,{voice=false}={}){
     'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter fictional ledgers without a recorded action.',
     handoffs,
     standingOrdersText(intelligence.standingOrders),
+    upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (booked, authoritative; times are UTC): '+evidence(upcomingMeetings,600)+'.':'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
     'Recent exchange: '+history.map(m=>m.direction+': '+m.body).join(' | ').slice(-3500)+'.',
     voice?'':grounding,
@@ -178,6 +181,10 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
     await queueCharacterMemory({userId:user.id,worldId:w.id,contactId:c.id,sourceType:'direct-message',sourceId:outgoingId,context:{channel,chairmanMessage:body,characterReply:null,delivery:'saved-no-reply'}}).catch(error=>console.warn('Character memory queue unavailable',error.code||error.name));
     return {reply:null,delivery:'saved-no-reply'};
   }
+  return deliverCharacterReply({user,w,c,channel,body,reply,outgoingId,mailSubject});
+}
+/** Saves a character's reply to a Chairman message and runs everything that follows it. */
+async function deliverCharacterReply({user,w,c,channel,body,reply,outgoingId,mailSubject}){
   reply=humanizeCharacterText(reply,{speakerName:c.name,channel});
   const incomingId=uid();
   await sql('INSERT INTO messages(id,user_id,world_id,contact_id,direction,channel,body,subject) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[incomingId,user.id,w.id,c.id,'incoming',channel,reply,channel==='email'?replyMailSubject(mailSubject):null]);
@@ -186,6 +193,29 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
   await sql('UPDATE contacts SET last_contact_at=now() WHERE id=$1',[c.id]);
   await queueCharacterMemory({userId:user.id,worldId:w.id,contactId:c.id,sourceType:channel==='email'?'email':'direct-message',sourceId:outgoingId,context:{channel,subject:mailSubject,chairmanMessage:body,characterReply:reply}}).catch(error=>console.warn('Character memory queue unavailable',error.code||error.name));
   return {reply};
+}
+/**
+ * Answers a Chairman message that got no reply when it was sent (every provider was
+ * busy). Called by the late-replies engine stage, outside the request, so slower
+ * providers get their background time. Returns true when a reply was delivered.
+ */
+export async function answerLateMessage(userId,outgoing){
+  const [user,c,w]=await Promise.all([
+    one('SELECT id,name FROM users WHERE id=$1',[userId]),
+    one('SELECT * FROM contacts WHERE id=$1 AND user_id=$2',[outgoing.contact_id,userId]),
+    one('SELECT * FROM worlds WHERE user_id=$1',[userId])
+  ]);
+  if(!user||!c||!w)return false;
+  const history=(await sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 AND created_at<=$3 ORDER BY created_at DESC LIMIT 12',[userId,c.id,outgoing.created_at])).reverse();
+  const channel=outgoing.channel;
+  const reply=await ask(
+    (await characterPrompt(user,c,history,w))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.':'')+' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine. Never mention technical problems.',
+    (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
+    {fallback:null}
+  );
+  if(!reply)return false;
+  await deliverCharacterReply({user,w,c,channel,body:outgoing.body,reply,outgoingId:outgoing.id,mailSubject:channel==='email'?normalizeMailSubject(outgoing.subject):null});
+  return true;
 }
 export async function sendGroupMessage(user,conversationId,body){return sendWorldMessage(user,conversationId,body);}
 export async function makeInvite(user,contactId){const c=await one('SELECT * FROM contacts WHERE id=$1 AND user_id=$2',[contactId,user.id]);const w=await one('SELECT * FROM worlds WHERE user_id=$1',[user.id]);if(!c||!w)throw Error('Contact unavailable');return one('INSERT INTO invites(id,user_id,world_id,contact_id,kind,subject,preview,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()) RETURNING *',[uid(),user.id,w.id,c.id,'requested',`Incoming call · ${c.name}`,`${c.name} is available to speak.`]);}

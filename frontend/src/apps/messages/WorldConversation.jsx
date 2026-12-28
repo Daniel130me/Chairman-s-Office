@@ -25,7 +25,6 @@ export function WorldConversation({ state, conversation, onBack, onSent, notify 
         body: { body: value },
       });
       await onSent();
-      if (r.delivery === 'saved-no-reply') notify('Message saved. No reply is available right now.');
     } catch (e) {
       setText(value);
       notify(e.message);
