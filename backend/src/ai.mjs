@@ -1,4 +1,4 @@
-import {markProviderFailure,markProviderSuccess,usableProviders} from '../../lib/provider-health.mjs';
+import {markProviderFailure,markProviderSuccess,usableProviders,orderForScope} from '../../lib/provider-health.mjs';
 import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground} from '../../lib/autonomous-ai-budget.mjs';
 import {sql} from './db.mjs';
 const definitions={
@@ -110,7 +110,7 @@ function providerTimeoutMs(name){
   return SLOW_PROVIDERS.has(name)&&aiInBackground()?SLOW_PROVIDER_BACKGROUND_TIMEOUT_MS:PROVIDER_TIMEOUT_MS;
 }
 export async function ask(system,prompt,{fallback='',json=false,validate}={}){
-  const order=usableProviders(await effectiveOrder());
+  const order=orderForScope(usableProviders(await effectiveOrder()),aiInBackground());
   let attempted=0;
   for(const name of order){
     const c=config(name);

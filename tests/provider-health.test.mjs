@@ -35,5 +35,11 @@ test('the daily limit counts answered calls, not failed attempts', () => {
   assert.equal((budget.match(/coalesce\(sum\(successes\),0\)::int n FROM autonomous_ai_usage/g) || []).length, 2);
   assert.doesNotMatch(budget, /sum\(attempts\)/);
   const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
-  assert.match(ai, /const order=usableProviders\(await effectiveOrder\(\)\);/);
+  assert.match(ai, /const order=orderForScope\(usableProviders\(await effectiveOrder\(\)\),aiInBackground\(\)\);/);
+});
+
+test('background work leaves the fast free provider for live replies', async () => {
+  const {orderForScope} = await import('../lib/provider-health.mjs');
+  assert.deepEqual(orderForScope(['groq', 'freeai', 'openai'], true), ['freeai', 'openai', 'groq']);
+  assert.deepEqual(orderForScope(['groq', 'freeai', 'openai'], false), ['groq', 'freeai', 'openai']);
 });
