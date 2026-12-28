@@ -167,6 +167,8 @@ function App({}) {
   async function refreshNotificationSetup() {
     try {
       const remote = await api('/push/status');
+      // The reason alerts are unavailable is for the owner, not the player's home screen.
+      if (remote.configured === false) console.warn('[alerts] push not configured:', remote.configurationIssue);
       const registration = await navigator.serviceWorker?.getRegistration();
       const subscription = await registration?.pushManager?.getSubscription();
       const device = subscription
@@ -179,8 +181,9 @@ function App({}) {
         permission: typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
       });
     } catch (error) {
+      console.warn('[alerts] status check failed:', error.message);
       setNotificationSetup({
-        error: error.message,
+        error: 'Couldn’t check alerts on this phone. Try again in a moment.',
         permission: typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
       });
     }

@@ -34,7 +34,7 @@ for (const [label, source] of Object.entries(playerFacingSources)) {
 // is code that never renders (imports, comments, console diagnostics).
 // Call-failure and call-log wording is checked at runtime in vapi-client-errors and
 // call-summary-rules tests, because those strings are built in lib/.
-const PROVIDER_NAMES = /\b(vapi|groq|openai|deepgram|kokoro|elevenlabs|gemini|anthropic|claude|gpt-[\w.]+|llm|api usage)\b/i;
+const PROVIDER_NAMES = /\b(vapi|groq|openai|deepgram|kokoro|elevenlabs|gemini|anthropic|claude|gpt-[\w.]+|llm|api usage|server configuration|notification service)\b/i;
 const IN_PLAY_ROOTS = ['apps', 'shell', 'ui', 'auth'];
 const OWNER_CONFIGURATION = /[\\/]apps[\\/]settings[\\/]/;
 

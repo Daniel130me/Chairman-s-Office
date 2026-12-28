@@ -5,7 +5,8 @@ export function NotificationSetupCard({setup,busy,onEnable}){
   const message=setup.permission==='denied'
     ?'Allow notifications in your browser or installed-app settings, then refresh this screen.'
     :setup.configured===false
-      ?'The notification service is not ready: '+(setup.configurationIssue||'server configuration unavailable')
+      // The technical reason is logged by App.jsx; the player sees phone wording only.
+      ?'Alerts aren’t available on this phone yet. Check back later.'
       :setup.error||'Turn on alerts so calls, messages and urgent business reach you while the app is closed.';
   const blocked=busy||setup.configured===false||setup.permission==='denied';
   return <div className={styles.setupCard} role="status">
