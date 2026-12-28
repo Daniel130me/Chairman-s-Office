@@ -55,3 +55,11 @@ test('the freeai provider is available by default and reads its key and model fr
     }
   }
 });
+
+test('only background work waits longer for slow providers',async()=>{
+  const {withDirectAiScope,withAutonomousScope,aiInBackground}=await import('../lib/autonomous-ai-budget.mjs');
+  assert.equal(aiInBackground(),false);
+  assert.equal(await withDirectAiScope('u',async()=>aiInBackground()),false,'a request the Chairman is waiting on');
+  assert.equal(await withDirectAiScope('u',async()=>aiInBackground(),{background:true}),true);
+  assert.equal(await withAutonomousScope('u','character-agendas',async()=>aiInBackground()),true);
+});

@@ -1,4 +1,4 @@
-import {reserveProviderAttempt,finishProviderAttempt,aiUserId} from '../../lib/autonomous-ai-budget.mjs';
+import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground} from '../../lib/autonomous-ai-budget.mjs';
 import {sql} from './db.mjs';
 const definitions={
   groq:{url:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-20b'},
@@ -98,6 +98,15 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
   }
   const result=await response.json();await record(name,payload.model,0,1,result.usage?.prompt_tokens,result.usage?.completion_tokens);return result.choices?.[0]?.message?.content||null;
 }
+// How long one provider may take. 14s keeps a reply to the Chairman prompt.
+// The free gateway's auto-routed models are slower; it gets longer only for
+// background world work, where nobody is waiting on a reply.
+const PROVIDER_TIMEOUT_MS=14000;
+const SLOW_PROVIDER_BACKGROUND_TIMEOUT_MS=40000;
+const SLOW_PROVIDERS=new Set(['freeai']);
+function providerTimeoutMs(name){
+  return SLOW_PROVIDERS.has(name)&&aiInBackground()?SLOW_PROVIDER_BACKGROUND_TIMEOUT_MS:PROVIDER_TIMEOUT_MS;
+}
 export async function ask(system,prompt,{fallback='',json=false,validate}={}){
   const order=await effectiveOrder();
   let attempted=0;
@@ -106,7 +115,7 @@ export async function ask(system,prompt,{fallback='',json=false,validate}={}){
     if(!c.key?.trim()){console.warn('AI provider not configured',name);continue;}
     attempted++;
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),14000);
+    const timeout=setTimeout(()=>controller.abort(),providerTimeoutMs(name));
     let ticket=null,outputCharacters=0,success=false;
     const dispatch=async fn=>{if(ticket)await finishProviderAttempt(ticket,0,false);ticket=null;ticket=await reserveProviderAttempt(name,system.length+prompt.length);await record(name,c.model||definitions[name].model,1,0);return fn();};
     try{
