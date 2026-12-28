@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {cooldownFor, markProviderFailure, markProviderSuccess, usableProviders, resetProviderHealth, ACCOUNT_COOLDOWN_MS, RATE_LIMIT_COOLDOWN_MS} from '../lib/provider-health.mjs';
+
+test('out-of-credit providers rest long, rate limits briefly, size errors not at all', () => {
+  assert.equal(cooldownFor(429, 'credit_balance_exhausted'), ACCOUNT_COOLDOWN_MS);
+  assert.equal(cooldownFor(429, 'insufficient_quota'), ACCOUNT_COOLDOWN_MS);
+  assert.equal(cooldownFor(402), ACCOUNT_COOLDOWN_MS);
+  assert.equal(cooldownFor(401), ACCOUNT_COOLDOWN_MS);
+  assert.equal(cooldownFor(429, 'rate_limit_exceeded'), RATE_LIMIT_COOLDOWN_MS);
+  assert.equal(cooldownFor(413), 0);
+  assert.equal(cooldownFor(500), 0);
+});
+
+test('resting providers are skipped, recover after the cool-down or a success, and never all at once', () => {
+  resetProviderHealth();
+  const order = ['openai', 'groq', 'freeai'];
+  const now = 1_000_000;
+  markProviderFailure('openai', 429, 'credit_balance_exhausted', now);
+  assert.deepEqual(usableProviders(order, now + 1000), ['groq', 'freeai']);
+  assert.deepEqual(usableProviders(order, now + ACCOUNT_COOLDOWN_MS + 1), order);
+  markProviderFailure('groq', 402, '', now);
+  markProviderFailure('freeai', 402, '', now);
+  assert.deepEqual(usableProviders(order, now + 1000), order, 'if every provider rests, all are still tried');
+  resetProviderHealth();
+  markProviderFailure('openai', 402, '', now);
+  markProviderSuccess('openai');
+  assert.deepEqual(usableProviders(order, now + 1000), order);
+  resetProviderHealth();
+});
+
+test('the daily limit counts answered calls, not failed attempts', () => {
+  const budget = readFileSync(new URL('../lib/autonomous-ai-budget.mjs', import.meta.url), 'utf8');
+  assert.equal((budget.match(/coalesce\(sum\(successes\),0\)::int n FROM autonomous_ai_usage/g) || []).length, 2);
+  assert.doesNotMatch(budget, /sum\(attempts\)/);
+  const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
+  assert.match(ai, /const order=usableProviders\(await effectiveOrder\(\)\);/);
+});

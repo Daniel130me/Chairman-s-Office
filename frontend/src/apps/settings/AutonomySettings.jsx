@@ -36,7 +36,8 @@ export function AutonomySettings({ notify }) {
     }
   }
   const today = new Date().toISOString().slice(0, 10),
-    attempts = (data?.usage || []).filter(x => x.day === today).reduce((n, x) => n + Number(x.attempts), 0);
+    // The daily limit counts answered calls; failed attempts on unavailable providers are free.
+    attempts = (data?.usage || []).filter(x => x.day === today).reduce((n, x) => n + Number(x.successes), 0);
   return (
     <div className="settings-group">
       <h3>Autonomous living world</h3>
@@ -47,7 +48,7 @@ export function AutonomySettings({ notify }) {
       <form className="form-card" onSubmit={save}>
         <h4>Autonomous AI controls</h4>
         <label>
-          Daily provider attempt limit (0 = unlimited)
+          Daily AI call limit (0 = unlimited)
           <input
             type="number"
             min="0"
@@ -70,9 +71,9 @@ export function AutonomySettings({ notify }) {
           Save autonomy policy
         </button>
       </form>
-      <p>Provider attempts today (UTC): {data ? attempts : 'Unavailable'}</p>
+      <p>AI calls answered today (UTC): {data ? attempts : 'Unavailable'}</p>
       <p className="settings-note">
-        These are dispatch attempts, not tokens or charges. Voice and other external services are excluded.
+        Only answered calls count towards the limit; failed attempts on unavailable providers do not. Voice is excluded.
       </p>
       {error && <p role="alert">{error}</p>}
       <button type="button" onClick={refresh}>

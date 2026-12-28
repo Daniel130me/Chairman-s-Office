@@ -1,3 +1,4 @@
+import {markProviderFailure,markProviderSuccess,usableProviders} from '../../lib/provider-health.mjs';
 import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground} from '../../lib/autonomous-ai-budget.mjs';
 import {sql} from './db.mjs';
 const definitions={
@@ -65,7 +66,7 @@ async function requestGemini(system,prompt,signal,json,c,dispatch){
     method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},
     body:JSON.stringify(payload),signal
   }));
-  if(!response.ok){console.warn('AI provider HTTP status','gemini',response.status);return null;}
+  if(!response.ok){console.warn('AI provider HTTP status','gemini',response.status);markProviderFailure('gemini',response.status);return null;}
   const result=await response.json();await record('gemini',model,0,1,result.usageMetadata?.promptTokenCount,result.usageMetadata?.candidatesTokenCount);const parts=result.candidates?.[0]?.content?.parts||[];
   return parts.filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('')||null;
 }
@@ -94,6 +95,7 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
     // passing rate limit (rate_limit_exceeded). Only the code is logged, never the body.
     const code=await response.json().then(body=>body?.error?.code||body?.error?.type||'',()=>'');
     console.warn('AI provider HTTP status',name,response.status,String(code).slice(0,60));
+    markProviderFailure(name,response.status,code);
     return null;
   }
   const result=await response.json();await record(name,payload.model,0,1,result.usage?.prompt_tokens,result.usage?.completion_tokens);return result.choices?.[0]?.message?.content||null;
@@ -108,7 +110,7 @@ function providerTimeoutMs(name){
   return SLOW_PROVIDERS.has(name)&&aiInBackground()?SLOW_PROVIDER_BACKGROUND_TIMEOUT_MS:PROVIDER_TIMEOUT_MS;
 }
 export async function ask(system,prompt,{fallback='',json=false,validate}={}){
-  const order=await effectiveOrder();
+  const order=usableProviders(await effectiveOrder());
   let attempted=0;
   for(const name of order){
     const c=config(name);
@@ -127,7 +129,7 @@ export async function ask(system,prompt,{fallback='',json=false,validate}={}){
       if(parsed!==null){
         // Semantically unusable JSON must not block the next provider.
         const result=validate?validate(parsed):parsed;
-        if(result!==null&&result!==undefined&&result!==false){success=true;return result;}
+        if(result!==null&&result!==undefined&&result!==false){success=true;markProviderSuccess(name);return result;}
       }
       console.warn('AI provider unusable output',name,json?'json':'text');
     }catch(error){
