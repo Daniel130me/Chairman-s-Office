@@ -1,5 +1,5 @@
 import {markProviderFailure,markProviderSuccess,markProviderStalled,usableProviders,orderForScope,markModelLimited,usableModels} from '../../lib/provider-health.mjs';
-import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground} from '../../lib/autonomous-ai-budget.mjs';
+import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground,aiStage} from '../../lib/autonomous-ai-budget.mjs';
 import {sql} from './db.mjs';
 import {savedProviderKeys,savedKeySummary} from '../../lib/provider-keys.mjs';
 const definitions={
@@ -179,6 +179,8 @@ export async function ask(system,prompt,{fallback='',json=false,validate,patient
   const usable=usableProviders(await effectiveOrder());
   const order=patient?patientOrder(usable):orderForScope(usable,aiInBackground());
   const saved=await savedProviderKeys(aiUserId());
+  // Size only, never content: lets background prompt trimming be measured on real traffic.
+  if(aiInBackground())console.info('[Prompt] background',aiStage()||'direct',system.length+prompt.length,'chars');
   let attempted=0;
   for(const name of order){
     const c=config(name,saved);
