@@ -76,3 +76,11 @@ test('whoever the Chairman calls on speaks first, in the order he names them', a
   assert.deepEqual(order('Danielle sends regards.'), ['Amara', 'Daniel', 'Nadia', 'Grace']);
   assert.deepEqual(addressedFirst(people, null), people);
 });
+
+test('thanking people is not calling on them', async () => {
+  const {addressedFirst} = await import('../lib/meeting-session.mjs');
+  const people = ['Amara Okafor', 'Daniel Mercer', 'Nadia Mensah', 'Grace Okafor'].map(name => ({name}));
+  const order = remark => addressedFirst(people, remark).map(p => p.name.split(' ')[0]);
+  assert.deepEqual(order('Thank you Nadia and Grace. Daniel, where do the numbers stand? Then Amara.'), ['Daniel', 'Amara', 'Nadia', 'Grace']);
+  assert.deepEqual(order('Thanks, Nadia.'), ['Amara', 'Daniel', 'Nadia', 'Grace']);
+});
