@@ -6,7 +6,7 @@ const APP_DEFINITIONS=[
   {id:'phone',name:'Phone',short:'Phone',color:'#16b662',icon:Phone},
   {id:'messages',name:'Messages',short:'Messages',color:'#2687ee',icon:MessageCircle},
   {id:'contacts',name:'Contacts',short:'Contacts',color:'#ed9070',icon:Users},
-  {id:'calendar',name:'Calendar',short:'Calendar',color:'#f5f6f9',icon:CalendarDays,glyph:'#273148'},
+  {id:'calendar',name:'Calendar',short:'Calendar',color:'#e0564b',icon:CalendarDays},
   {id:'board',name:'Boardroom',short:'Board',color:'#615ac9',icon:BriefcaseBusiness},
   {id:'finance',name:'Finance',short:'Bank',color:'#129ba0',icon:Landmark},
   {id:'companies',name:'Portfolio',short:'Portfolio',color:'#3c79db',icon:Building2},

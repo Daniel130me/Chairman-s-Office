@@ -61,6 +61,8 @@ import { StatusBar } from './shell/StatusBar.jsx';
 import { isAppId } from './apps/registry.js';
 import {
   appBadges,
+  clockLabel,
+  shortPersonLabel,
   nextAgendaItem,
   phoneNotifications,
   recentAppSummaries,
@@ -71,7 +73,7 @@ import {
 } from './shell/home-data.js';
 import shellStyles from './shell/shell.module.css';
 import { useDeviceStatus } from './shell/useDeviceStatus.js';
-import { useDrawnStatusBar } from './shell/useDrawnStatusBar.js';
+import { useSystemBars } from './shell/useSystemBars.js';
 import { useSystemBack } from './shell/useSystemBack.js';
 import { SheetHost } from './ui/sheet/SheetHost.jsx';
 import { themeClass } from './theme/theme.js';
@@ -117,7 +119,7 @@ function App({}) {
     [showRecents, setShowRecents] = useState(false),
     [quietSaving, setQuietSaving] = useState(false);
   const device = useDeviceStatus(),
-    drawnStatusBar = useDrawnStatusBar(),
+    systemBars = useSystemBars(),
     sheet = useSheetController();
   const vapiRef = useRef(null),
     transcriptRef = useRef([]),
@@ -909,8 +911,12 @@ function App({}) {
   });
   const currentContact = contact => world?.contacts?.find(c => c.id === contact);
   const pending = world?.invites?.filter(x => liveInvite(x)) || [];
-  const chiefName = world?.contacts?.find(x => x.title === 'Chief of Staff')?.name || 'Chief of Staff';
-  const hour = clock.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: false });
+  const chief = world?.contacts?.find(x => x.title === 'Chief of Staff');
+  const chiefName = chief?.name || 'Chief of Staff';
+  // Under the dock and drawer icon: the first name, as a phone labels a contact shortcut.
+  const chiefLabel = shortPersonLabel(chief?.name) || undefined;
+  // The shell's clock (status bar, lock and home) follows the phone's locale, without AM/PM.
+  const hour = clockLabel(clock, undefined, { withPeriod: false });
   if (loading)
     return (
       <div className="boot-screen">
@@ -964,11 +970,11 @@ function App({}) {
         <div
           className={
             'phone-screen' +
-            (drawnStatusBar ? '' : ' system-status-bar') +
+            (systemBars.drawStatusBar ? '' : ' system-status-bar') +
             (onWallpaper ? ' ' + shellStyles.wallpaper : '')
           }
         >
-          {drawnStatusBar && (
+          {systemBars.drawStatusBar && (
             <StatusBar
               time={hour}
               network={device.network}
@@ -1010,6 +1016,7 @@ function App({}) {
                   meetingRequests={waitingMeetingRequests(world)}
                   badges={badges}
                   chiefName={chiefName}
+              chiefLabel={chiefLabel}
                   onOpenApp={id => go(id)}
                   onOpenNext={() =>
                     nextItem.kind === 'meeting'
@@ -1298,6 +1305,7 @@ function App({}) {
                 </div>
               )}
               <NavigationBar
+                gestures={!systemBars.drawNavigationButtons}
                 onWallpaper={onWallpaper}
                 onRecents={() => {
                   setDrawer(false);
@@ -1339,6 +1347,7 @@ function App({}) {
             <AppDrawer
               badges={badges}
               chiefName={chiefName}
+              chiefLabel={chiefLabel}
               onOpenApp={id => go(id)}
               onClose={() => setDrawer(false)}
             />

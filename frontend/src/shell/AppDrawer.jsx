@@ -6,7 +6,7 @@ import {AppIcon} from './AppIcon.jsx';
 import styles from './shell.module.css';
 
 /** Every app, searchable by name. */
-export function AppDrawer({badges,chiefName,onOpenApp,onClose}){
+export function AppDrawer({badges,chiefName,chiefLabel,onOpenApp,onClose}){
   const dialog=useDialogFocus(onClose);
   const [query,setQuery]=useState('');
   const needle=query.trim().toLowerCase();
@@ -20,7 +20,7 @@ export function AppDrawer({badges,chiefName,onOpenApp,onClose}){
     </div>
     <label className={styles.drawerSearch}><Search size={18} aria-hidden="true"/><span className={styles.srOnly}>Search apps</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search apps"/></label>
     <div className={styles.drawerGrid}>
-      {visible.map(app=><AppIcon key={app.id} id={app.id} badge={badges[app.id]||0} label={app.id==='assistant'?chiefName:undefined} onOpen={onOpenApp}/>)}
+      {visible.map(app=><AppIcon key={app.id} id={app.id} badge={badges[app.id]||0} label={app.id==='assistant'?chiefLabel:undefined} onOpen={onOpenApp}/>)}
     </div>
   </div>;
 }

@@ -185,14 +185,46 @@ export function recentAppSummary(appId, world = {}, pendingInvites = []) {
 }
 
 /**
- * When an agenda item starts, phone style: "Today 14:00", "Tomorrow 10:00" or "22 Dec 10:00".
- * Uses the same 24-hour clock as the status bar.
+ * A person's name as short as a home-screen label allows: the first name, skipping
+ * a leading title such as "Dr." ("Dr. Amara Okafor" gives "Amara"). Phones label a
+ * contact's shortcut this way, because a full name is cut off under the icon.
+ * Returns '' when there is no name, so the caller can fall back to the app's name.
+ */
+export function shortPersonLabel(fullName) {
+  const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  const first = words.find(word => !word.endsWith('.'));
+  return first || words[0] || '';
+}
+
+/** True when the locale writes times on a 24-hour clock (14:00 rather than 2:00 PM). */
+function usesTwentyFourHourClock(locale) {
+  const {hourCycle} = new Intl.DateTimeFormat(locale, {hour: 'numeric'}).resolvedOptions();
+  return hourCycle === 'h23' || hourCycle === 'h24';
+}
+
+/**
+ * A time of day the way the phone's own clock writes it in this locale: "14:05" on
+ * a 24-hour clock, "2:05 PM" on a 12-hour one. A web page can't read the phone's
+ * 24-hour setting, so the locale is the closest signal (the browser follows it).
+ * `withPeriod: false` drops AM/PM, as a phone's big home and lock clocks do.
+ */
+export function clockLabel(date, locale = undefined, {withPeriod = true} = {}) {
+  const twentyFour = usesTwentyFourHourClock(locale);
+  const parts = new Intl.DateTimeFormat(locale, {hour: twentyFour ? '2-digit' : 'numeric', minute: '2-digit'})
+    .formatToParts(date);
+  const kept = withPeriod ? parts : parts.filter(part => part.type !== 'dayPeriod');
+  return kept.map(part => part.value).join('').trim();
+}
+
+/**
+ * When an agenda item starts, phone style: "Today 14:00", "Tomorrow 10:00" or "22 Dec 10:00"
+ * ("Today 2:00 PM" where the locale uses a 12-hour clock).
  */
 export function agendaTimeLabel(startsAt, now = Date.now(), locale = undefined) {
   const time = toTime(startsAt);
   if (time === null) return '';
   const start = new Date(time), today = new Date(now);
-  const clock = start.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit', hour12: false});
+  const clock = clockLabel(start, locale);
   const dayStart = date => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const days = Math.round((dayStart(start) - dayStart(today)) / DAY_MS);
   if (days === 0) return 'Today ' + clock;

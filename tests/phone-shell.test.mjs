@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appBadges, nextAgendaItem, weatherSummary, wealthSummary, phoneNotifications,
-  rememberRecentApp, shortAge, recentAppSummary, recentAppSummaries, agendaTimeLabel, HOME_APPS, DOCK_APPS, MAX_RECENT_APPS
+  rememberRecentApp, shortAge, recentAppSummary, recentAppSummaries, agendaTimeLabel, clockLabel, shortPersonLabel, HOME_APPS, DOCK_APPS, MAX_RECENT_APPS
 } from '../frontend/src/shell/home-data.js';
 
 const NOW = Date.parse('2026-12-18T21:47:00Z');
@@ -151,4 +151,24 @@ test('calls his people booked with him appear on the calendar and home widget', 
   assert.deepEqual(upcomingCalls(world, NOW).map(c => [c.id, c.title]), [['later', 'Call · Daniel Mercer']]);
   assert.equal(nextAgendaItem(world, NOW).kind, 'call');
   assert.equal(waitingMeetingRequests(world), 2);
+});
+
+test('clockLabel follows the locale clock and can drop AM/PM', () => {
+  const afternoon = new Date(2026, 11, 29, 15, 7);
+  assert.equal(clockLabel(afternoon, 'en-GB'), '15:07');
+  // ICU may put a narrow no-break space before PM, so match any space there.
+  assert.match(clockLabel(afternoon, 'en-US'), /^3:07\sPM$/);
+  assert.equal(clockLabel(afternoon, 'en-US', {withPeriod: false}), '3:07');
+  // A locale that writes the day period first still leaves a clean time.
+  assert.equal(clockLabel(afternoon, 'ko-KR', {withPeriod: false}), '3:07');
+  assert.equal(clockLabel(new Date(2026, 11, 29, 9, 30), 'en-GB'), '09:30');
+});
+
+test('shortPersonLabel gives the first name and skips a leading title', () => {
+  assert.equal(shortPersonLabel('Amara Okafor'), 'Amara');
+  assert.equal(shortPersonLabel('Dr. Amara Okafor'), 'Amara');
+  assert.equal(shortPersonLabel('  Tolu  '), 'Tolu');
+  assert.equal(shortPersonLabel(''), '');
+  assert.equal(shortPersonLabel(null), '');
+  assert.equal(shortPersonLabel('Dr.'), 'Dr.');
 });
