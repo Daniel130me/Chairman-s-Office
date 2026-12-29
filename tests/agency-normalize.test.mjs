@@ -85,3 +85,15 @@ test('a choice label that disagrees with its action follows the action', () => {
   assert.equal(normalizeAgencyDecision({choice: 'delegate', actionType: 'assign-task'}, scope).choice, 'delegate');
   assert.equal(normalizeAgencyDecision({choice: 'refuse', actionType: 'communicate'}, scope).actionType, 'none');
 });
+
+test('a refused agenda decision says which rule refused it', async () => {
+  const {parseAgendaDecision} = await import('../lib/character-intelligence.mjs');
+  const allowed = {contactIds: [], companyIds: [], goalIds: ['g1'], goalProgress: {g1: 10}, taskIds: [], threadIds: []};
+  const a = [];
+  assert.equal(parseAgendaDecision({decision: 'Keep going'}, allowed, a), null);
+  assert.deepEqual(a, ['decision=keepgoing']);
+  const b = [];
+  assert.equal(parseAgendaDecision({decision: 'pause', rationale: 'busy', goalId: 'nope'}, allowed, b), null);
+  assert.deepEqual(b, ['goal-id']);
+  assert.deepEqual(parseAgendaDecision({decision: 'maintain', rationale: 'fine'}, allowed), {decision: 'maintain', goalId: null, rationale: 'fine'});
+});
