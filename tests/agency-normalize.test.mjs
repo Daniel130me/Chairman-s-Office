@@ -46,7 +46,29 @@ test('a refused decision says which rule refused it', async () => {
   assert.deepEqual(why, ['act-without-action']);
   const shape = [];
   assert.equal(parseAgencyDecision(null, {}, shape), null);
-  assert.deepEqual(shape, ['shape']);
+  assert.deepEqual(shape, ['shape:not-object']);
   // Without the array it behaves exactly as before.
   assert.equal(parseAgencyDecision(null, {}), null);
+});
+
+test('the shape refusal names the unknown word, made safe to log', () => {
+  const why = [];
+  parseAgencyDecision({choice: 'Approve!', actionType: 'none'}, {evidenceIds: []}, why);
+  assert.deepEqual(why, ['shape:choice=approve']);
+  const why2 = [];
+  parseAgencyDecision({choice: 'act', actionType: '<script>'}, {evidenceIds: []}, why2);
+  assert.deepEqual(why2, ['shape:action=script']);
+});
+
+test('common harmless variations are accepted', () => {
+  const scope = {evidenceIds: [ids.src], contactIds: [ids.daniel], contacts: [], companyIds: [], companies: []};
+  // Wrapped in another object, with action under another name and an underscore.
+  const wrapped = normalizeAgencyDecision({decision: {choice: 'Consult', action_type: 'communicate', reason: 'r', title: 't',
+    payload: {recipientId: ids.daniel, body: 'b'}}}, scope);
+  assert.equal(wrapped.choice, 'consult');
+  assert.equal(wrapped.actionType, 'communicate');
+  assert.equal(normalizeAgencyDecision({choice: 'delegate', action: 'assign task'}, scope).actionType, 'assign-task');
+  assert.equal(normalizeAgencyDecision({choice: 'delegate', type: 'ASSIGN_TASK'}, scope).actionType, 'assign-task');
+  // A real top-level decision is never mistaken for a wrapper.
+  assert.equal(normalizeAgencyDecision({choice: 'defer', result: {x: 1}}, scope).choice, 'defer');
 });
