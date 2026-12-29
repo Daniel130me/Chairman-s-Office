@@ -36,7 +36,7 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
   return (
     <div className="chat-app">
       <div className="conversation-head">
-        <button className="icon-circle" onClick={onBack}>
+        <button className="icon-circle" onClick={onBack} aria-label="Back">
           <ChevronLeft />
         </button>
         <Avatar name={contact.name} size={38} />

@@ -58,7 +58,14 @@ export function EngineDiagnostics() {
                 {status.engine.active ? 'Worker heartbeat active' : 'No recent worker heartbeat'}
               </small>
             </div>
-            <span>{status.health === 'healthy' ? '●' : status.health === 'degraded' ? '!' : '○'}</span>
+            <span
+              className={
+                'status-pill ' +
+                (status.health === 'healthy' ? 'positive' : status.health === 'degraded' ? 'warning' : '')
+              }
+            >
+              {status.health === 'healthy' ? 'On' : status.health === 'degraded' ? 'Check' : 'Off'}
+            </span>
           </div>
           <p className="settings-note">
             Last world processing:{' '}
@@ -88,16 +95,18 @@ export function EngineDiagnostics() {
           )}
         </>
       )}
-      <button onClick={check} disabled={busy}>
-        Refresh engine diagnostics
-      </button>{' '}
-      <button onClick={activate} disabled={busy}>
-        Activate / recover engine
-      </button>
-      <small className="settings-note">
+      <div className="card-actions">
+        <button onClick={check} disabled={busy}>
+          Refresh engine diagnostics
+        </button>
+        <button onClick={activate} disabled={busy}>
+          Activate / recover engine
+        </button>
+      </div>
+      <p className="settings-note">
         Heartbeat and provider acceptance do not guarantee a notification was displayed or a phone call rang.
         Browser delivery still requires device testing.
-      </small>
+      </p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import RichText from './RichText.jsx';
 import React, { useEffect, useState } from 'react';
 import { api, usd, shortDate } from './api.js';
+import { revealOnMount } from './ui/reveal.js';
 export default function DisputePaymentPlans({ state, onChange, notify }) {
   const [data, setData] = useState(null),
     [error, setError] = useState(''),
@@ -172,7 +173,7 @@ export default function DisputePaymentPlans({ state, onChange, notify }) {
         );
       })}
       {form && (
-        <form className="form-card" aria-busy={busy} onSubmit={submit}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={submit}>
           <h3>
             {form.type === 'create'
               ? 'Record agreed schedule'

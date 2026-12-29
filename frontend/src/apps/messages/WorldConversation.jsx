@@ -35,7 +35,7 @@ export function WorldConversation({ state, conversation, onBack, onSent, notify 
   return (
     <div className="chat-app">
       <div className="conversation-head">
-        <button className="icon-circle" onClick={onBack}>
+        <button className="icon-circle" onClick={onBack} aria-label="Back">
           <ChevronLeft />
         </button>
         <Avatar name={conversation.title} size={38} />

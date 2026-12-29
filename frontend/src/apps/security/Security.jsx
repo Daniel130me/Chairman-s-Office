@@ -3,6 +3,7 @@ import RichText from '../../RichText.jsx';
 import { api, shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 export function Security({ state, onBack, onChange, notify }) {
   const { ask } = useSheet();
   const [title, setTitle] = useState(''),
@@ -139,55 +140,57 @@ export function Security({ state, onBack, onChange, notify }) {
   return (
     <>
       <AppHeader title="Security & Risk" back={onBack} />
-      <form className="form-card" aria-busy={busy} onSubmit={create}>
-        <h3>Report an incident</h3>
-        <label>
-          Title
-          <input required value={title} onChange={e => setTitle(e.target.value)} />
-        </label>
-        <label>
-          Category
-          <select value={category} onChange={e => setCategory(e.target.value)}>
-            <option value="personal">Personal</option>
-            <option value="physical">Physical security</option>
-            <option value="cyber">Cybersecurity</option>
-            <option value="fraud">Fraud</option>
-            <option value="corporate">Corporate threat</option>
-            <option value="travel">Travel security</option>
-          </select>
-        </label>
-        <label>
-          Severity
-          <select value={severity} onChange={e => setSeverity(e.target.value)}>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="critical">Critical</option>
-          </select>
-        </label>
-        <label>
-          Location
-          <input value={location} onChange={e => setLocation(e.target.value)} />
-        </label>
-        <label>
-          Reported by (optional)
-          <select value={reporter} onChange={e => setReporter(e.target.value)}>
-            <option value="">Chairman / no named reporter</option>
-            {(state.contacts || []).map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name} · {c.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Description
-          <textarea required value={description} onChange={e => setDescription(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy}>
-          Record incident
-        </button>
-      </form>
+      <Collapsible title="Report an incident" description="Log a threat or breach for your security team">
+        <form className="form-card" aria-busy={busy} onSubmit={create}>
+          <h3>Report an incident</h3>
+          <label>
+            Title
+            <input required value={title} onChange={e => setTitle(e.target.value)} />
+          </label>
+          <label>
+            Category
+            <select value={category} onChange={e => setCategory(e.target.value)}>
+              <option value="personal">Personal</option>
+              <option value="physical">Physical security</option>
+              <option value="cyber">Cybersecurity</option>
+              <option value="fraud">Fraud</option>
+              <option value="corporate">Corporate threat</option>
+              <option value="travel">Travel security</option>
+            </select>
+          </label>
+          <label>
+            Severity
+            <select value={severity} onChange={e => setSeverity(e.target.value)}>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </label>
+          <label>
+            Location
+            <input value={location} onChange={e => setLocation(e.target.value)} />
+          </label>
+          <label>
+            Reported by (optional)
+            <select value={reporter} onChange={e => setReporter(e.target.value)}>
+              <option value="">Chairman / no named reporter</option>
+              {(state.contacts || []).map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Description
+            <textarea required value={description} onChange={e => setDescription(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy}>
+            Record incident
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Incident register</h3>
         {rows.map(row => {

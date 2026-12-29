@@ -170,7 +170,7 @@ export function buildActivityFeed(state = {}, user = {}) {
       category,
       title: event.title || 'Office event',
       body: event.body,
-      source: 'World events',
+      source: 'Office',
       actor,
       person: contactName(event.contact_id),
       participation: event.actor_type === 'chairman' || chairmanName(actor, user) ? 'you' : 'away',
@@ -182,10 +182,10 @@ export function buildActivityFeed(state = {}, user = {}) {
   }
 
   for(const decision of list(state.characterDecisions)){
-    add('character-decision-record',decision,{date:decision.completed_at||decision.created_at,kind:'character-decision',category:'approvals',title:'Independent decision · '+(decision.decision?.title||decision.character_name||contactName(decision.contact_id)||'Character'),body:[decision.decision?.choice,decision.decision?.reason,decision.authority?.reason].filter(Boolean).join(' · '),source:'Character decisions',actor:decision.character_name||contactName(decision.contact_id),status:decision.status,participation:decision.source_type==='chairman-message'?'you':'away',requiresAttention:['awaiting-approval','failed'].includes(decision.status),target:'approvals'});
+    add('character-decision-record',decision,{date:decision.completed_at||decision.created_at,kind:'character-decision',category:'approvals',title:'Independent decision · '+(decision.decision?.title||decision.character_name||contactName(decision.contact_id)||'Executive'),body:[decision.decision?.choice,decision.decision?.reason,decision.authority?.reason].filter(Boolean).join(' · '),source:'Decisions by your people',actor:decision.character_name||contactName(decision.contact_id),status:decision.status,participation:decision.source_type==='chairman-message'?'you':'away',requiresAttention:['awaiting-approval','failed'].includes(decision.status),target:'approvals'});
   }
   for(const result of list(state.characterConsequences)){
-    add('character-consequence-record',result,{date:result.occurred_at,kind:'character-consequence',category:'people',title:'Recorded outcome · '+(result.outcome||'Consequence').replaceAll('-',' '),body:[result.reason,result.attribution].filter(Boolean).join(' · '),source:'Causal outcome history',actor:result.character_name||contactName(result.contact_id),status:result.stage,participation:result.source_type==='chairman-assessment'?'you':'away',target:'employees'});
+    add('character-consequence-record',result,{date:result.occurred_at,kind:'character-consequence',category:'people',title:'Recorded outcome · '+(result.outcome||'Consequence').replaceAll('-',' '),body:[result.reason,result.attribution].filter(Boolean).join(' · '),source:'Outcomes',actor:result.character_name||contactName(result.contact_id),status:result.stage,participation:result.source_type==='chairman-assessment'?'you':'away',target:'employees'});
   }
   const audit = state.operations?.auditLog || [];
   for (const entry of list(audit)) {

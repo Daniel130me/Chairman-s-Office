@@ -4,7 +4,7 @@ import { AppHeader } from '../../ui/AppHeader.jsx';
 export function Document({ d, onBack }) {
   return (
     <>
-      <AppHeader title="Document" back={onBack} />
+      <AppHeader title="Document" back={onBack} compact />
       <div className="document-paper">
         <div className="paper-heading">
           CHAIRMAN'S OFFICE <small>CONFIDENTIAL</small>

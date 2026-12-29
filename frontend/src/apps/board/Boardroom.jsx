@@ -19,7 +19,7 @@ export function Boardroom({ state, onBack, onOpen, onNew }) {
         title="Boardroom"
         back={onBack}
         action={
-          <button className="icon-circle" onClick={onNew}>
+          <button className="icon-circle" onClick={onNew} aria-label="Schedule a meeting">
             <Plus />
           </button>
         }
@@ -42,7 +42,7 @@ export function Boardroom({ state, onBack, onOpen, onNew }) {
           </button>
         ))}
         {!state.meetings.length && (
-          <Empty title="No meetings" />
+          <Empty title="No meetings" description="Schedule one with the + button or from Calendar." />
         )}
       </div>
     </>

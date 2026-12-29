@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { api, usd, shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
+import { wealthSummary } from '../../shell/home-data.js';
 function PersonalTransfer({ accounts, onChange, notify }) {
   const active = accounts.filter(a => a.status === 'active');
   const [from, setFrom] = useState(active[0]?.id || ''),
@@ -35,71 +37,74 @@ function PersonalTransfer({ accounts, onChange, notify }) {
     }
   }
   return (
-    <form className="form-card" aria-busy={busy} onSubmit={submit}>
-      <h3>Transfer between personal accounts</h3>
-      {active.length < 2 ? (
-        <p>Create at least two active personal accounts to transfer funds.</p>
-      ) : (
-        <>
-          <label>
-            From
-            <select required disabled={busy} value={from} onChange={e => change(setFrom, e.target.value)}>
-              <option value="">Select account</option>
-              {active.map(a => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {usd(a.balance)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            To
-            <select required disabled={busy} value={to} onChange={e => change(setTo, e.target.value)}>
-              <option value="">Select account</option>
-              {active
-                .filter(a => a.id !== from)
-                .map(a => (
+    <Collapsible title="Move money between your accounts" description="Transfer between personal accounts">
+      <form className="form-card" aria-busy={busy} onSubmit={submit}>
+        <h3>Transfer between personal accounts</h3>
+        {active.length < 2 ? (
+          <p>Create at least two active personal accounts to transfer funds.</p>
+        ) : (
+          <>
+            <label>
+              From
+              <select required disabled={busy} value={from} onChange={e => change(setFrom, e.target.value)}>
+                <option value="">Select account</option>
+                {active.map(a => (
                   <option key={a.id} value={a.id}>
                     {a.name} · {usd(a.balance)}
                   </option>
                 ))}
-            </select>
-          </label>
-          <label>
-            Amount (USD)
-            <input
-              required
-              disabled={busy}
-              inputMode="decimal"
-              value={amount}
-              onChange={e => change(setAmount, e.target.value)}
-            />
-          </label>
-          <label>
-            Purpose (optional)
-            <input
-              disabled={busy}
-              value={description}
-              onChange={e => change(setDescription, e.target.value)}
-            />
-          </label>
-          <button
-            type="submit"
-            className="primary-btn"
-            disabled={busy || !from || !to || from === to || !amount}
-          >
-            Transfer funds
-          </button>
-          <p className="subtle">
-            Transfers move cash between your own accounts and do not increase your net worth.
-          </p>
-        </>
-      )}
-    </form>
+              </select>
+            </label>
+            <label>
+              To
+              <select required disabled={busy} value={to} onChange={e => change(setTo, e.target.value)}>
+                <option value="">Select account</option>
+                {active
+                  .filter(a => a.id !== from)
+                  .map(a => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} · {usd(a.balance)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Amount (USD)
+              <input
+                required
+                disabled={busy}
+                inputMode="decimal"
+                value={amount}
+                onChange={e => change(setAmount, e.target.value)}
+              />
+            </label>
+            <label>
+              Purpose (optional)
+              <input
+                disabled={busy}
+                value={description}
+                onChange={e => change(setDescription, e.target.value)}
+              />
+            </label>
+            <button
+              type="submit"
+              className="primary-btn"
+              disabled={busy || !from || !to || from === to || !amount}
+            >
+              Transfer funds
+            </button>
+            <p className="subtle">
+              Transfers move cash between your own accounts and do not increase your net worth.
+            </p>
+          </>
+        )}
+      </form>
+    </Collapsible>
   );
 }
 export function FamilyOffice({ state, onBack, onChange, notify }) {
   const { ask } = useSheet();
+  const wealth = wealthSummary(state);
   const [accountName, setAccountName] = useState(''),
     [accountType, setAccountType] = useState('bank'),
     [opening, setOpening] = useState('0'),
@@ -117,6 +122,11 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
     [investmentCost, setInvestmentCost] = useState(''),
     [investmentValue, setInvestmentValue] = useState(''),
     [busy, setBusy] = useState(false);
+  // The account list can change while the app is open; fall back to the first account so a
+  // select never shows one account while an empty id is sent.
+  const accountId = (state.personalAccounts || []).some(a => a.id === account)
+    ? account
+    : state.personalAccounts?.[0]?.id || '';
   const key = () => crypto.randomUUID();
   const accounts = state.personalAccounts || [],
     assets = state.personalAssets || [],
@@ -157,7 +167,7 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
     e.preventDefault();
     await post(
       '/personal/transactions',
-      { accountId: account, direction, amount, description, operationKey: key() },
+      { accountId, direction, amount, description, operationKey: key() },
       'Personal transaction recorded.',
     );
     setAmount('');
@@ -168,7 +178,7 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
     await post(
       '/personal/assets',
       {
-        accountId: account,
+        accountId,
         name: assetName,
         category: assetCategory,
         purchaseCost: assetCost,
@@ -186,7 +196,7 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
     await post(
       '/personal/investments',
       {
-        accountId: account,
+        accountId,
         name: investmentName,
         assetClass,
         quantity,
@@ -214,7 +224,7 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
     const { lender, principal, purpose } = answer;
     await post(
       '/personal/debts',
-      { accountId: account, lender, principal, purpose, operationKey: key() },
+      { accountId, lender, principal, purpose, operationKey: key() },
       'Personal borrowing and matching debt recorded.',
     );
   }
@@ -253,13 +263,18 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
         title="Family Office"
         back={onBack}
       />
+      {/* Headline matches the home screen's net worth widget (personal wealth plus your
+          stakes in the group), so tapping the widget never lands on a different figure. */}
       <div className="finance-total">
-        <p>Estimated personal net worth</p>
-        <h2>{usd(state.personalNetWorth || 0)}</h2>
+        <p>Your net worth</p>
+        <h2>{wealth.netWorth === null ? '—' : usd(wealth.netWorth)}</h2>
         <span>
+          Personal {usd(state.personalNetWorth || 0)} · Company stakes {usd(wealth.companyStakes)}
+        </span>
+        <small>
           Cash {usd(state.personalCash || 0)} · Assets {usd(state.personalAssetValue || 0)} · Investments{' '}
           {usd(state.personalInvestmentValue || 0)} · Liabilities {usd(state.personalLiabilities || 0)}
-        </span>
+        </small>
       </div>
       <div className="content-section">
         <h3>Personal accounts</h3>
@@ -275,155 +290,163 @@ export function FamilyOffice({ state, onBack, onChange, notify }) {
           </div>
         ))}
       </div>
-      <form className="form-card" aria-busy={busy} onSubmit={createAccount}>
-        <h3>Add personal account</h3>
-        <label>
-          Name
-          <input required value={accountName} onChange={e => setAccountName(e.target.value)} />
-        </label>
-        <label>
-          Type
-          <select value={accountType} onChange={e => setAccountType(e.target.value)}>
-            <option value="bank">Bank</option>
-            <option value="cash">Cash</option>
-            <option value="brokerage">Brokerage</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
-        <label>
-          Opening balance (USD)
-          <input inputMode="decimal" value={opening} onChange={e => setOpening(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy}>
-          Create account
-        </button>
-      </form>
+      <Collapsible title="Add a personal account" description="Bank, brokerage or other holdings">
+        <form className="form-card" aria-busy={busy} onSubmit={createAccount}>
+          <h3>Add personal account</h3>
+          <label>
+            Name
+            <input required value={accountName} onChange={e => setAccountName(e.target.value)} />
+          </label>
+          <label>
+            Type
+            <select value={accountType} onChange={e => setAccountType(e.target.value)}>
+              <option value="bank">Bank</option>
+              <option value="cash">Cash</option>
+              <option value="brokerage">Brokerage</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>
+            Opening balance (USD)
+            <input inputMode="decimal" value={opening} onChange={e => setOpening(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy}>
+            Create account
+          </button>
+        </form>
+      </Collapsible>
       <PersonalTransfer accounts={accounts} onChange={onChange} notify={notify} />
-      <form className="form-card" aria-busy={busy} onSubmit={transact}>
-        <h3>Record personal transaction</h3>
-        <label>
-          Account
-          <select required value={account} onChange={e => setAccount(e.target.value)}>
-            {accounts.map(a => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Direction
-          <select value={direction} onChange={e => setDirection(e.target.value)}>
-            <option value="debit">Expense</option>
-            <option value="credit">Income</option>
-          </select>
-        </label>
-        <label>
-          Amount (USD)
-          <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
-        </label>
-        <label>
-          Description
-          <input required value={description} onChange={e => setDescription(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !account}>
-          Record transaction
-        </button>
-      </form>
-      <form className="form-card" aria-busy={busy} onSubmit={buyAsset}>
-        <h3>Acquire personal asset</h3>
-        <label>
-          Payment account
-          <select required value={account} onChange={e => setAccount(e.target.value)}>
-            {accounts.map(a => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Asset name
-          <input required value={assetName} onChange={e => setAssetName(e.target.value)} />
-        </label>
-        <label>
-          Category
-          <select value={assetCategory} onChange={e => setAssetCategory(e.target.value)}>
-            <option value="real-estate">Real estate</option>
-            <option value="vehicle">Vehicle</option>
-            <option value="aviation">Aviation</option>
-            <option value="collectible">Collectible</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
-        <label>
-          Purchase cost (USD)
-          <input
-            required
-            inputMode="decimal"
-            value={assetCost}
-            onChange={e => setAssetCost(e.target.value)}
-          />
-        </label>
-        <label>
-          Estimated current value (USD)
-          <input
-            inputMode="decimal"
-            value={assetValue}
-            onChange={e => setAssetValue(e.target.value)}
-            placeholder="Defaults to purchase cost"
-          />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !account}>
-          Record asset purchase
-        </button>
-      </form>
-      <form className="form-card" aria-busy={busy} onSubmit={buyInvestment}>
-        <h3>Acquire investment</h3>
-        <label>
-          Payment account
-          <select required value={account} onChange={e => setAccount(e.target.value)}>
-            {accounts.map(a => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Investment name
-          <input required value={investmentName} onChange={e => setInvestmentName(e.target.value)} />
-        </label>
-        <label>
-          Asset class
-          <input required value={assetClass} onChange={e => setAssetClass(e.target.value)} />
-        </label>
-        <label>
-          Units
-          <input required inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} />
-        </label>
-        <label>
-          Cost basis (USD)
-          <input
-            required
-            inputMode="decimal"
-            value={investmentCost}
-            onChange={e => setInvestmentCost(e.target.value)}
-          />
-        </label>
-        <label>
-          Current value (USD)
-          <input
-            inputMode="decimal"
-            value={investmentValue}
-            onChange={e => setInvestmentValue(e.target.value)}
-            placeholder="Defaults to cost basis"
-          />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !account}>
-          Record investment
-        </button>
-      </form>
+      <Collapsible title="Record a personal transaction" description="Money in or out of your own accounts">
+        <form className="form-card" aria-busy={busy} onSubmit={transact}>
+          <h3>Record personal transaction</h3>
+          <label>
+            Account
+            <select required value={accountId} onChange={e => setAccount(e.target.value)}>
+              {accounts.map(a => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Direction
+            <select value={direction} onChange={e => setDirection(e.target.value)}>
+              <option value="debit">Expense</option>
+              <option value="credit">Income</option>
+            </select>
+          </label>
+          <label>
+            Amount (USD)
+            <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+          </label>
+          <label>
+            Description
+            <input required value={description} onChange={e => setDescription(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !account}>
+            Record transaction
+          </button>
+        </form>
+      </Collapsible>
+      <Collapsible title="Acquire a personal asset" description="Property, art, vehicles and more">
+        <form className="form-card" aria-busy={busy} onSubmit={buyAsset}>
+          <h3>Acquire personal asset</h3>
+          <label>
+            Payment account
+            <select required value={accountId} onChange={e => setAccount(e.target.value)}>
+              {accounts.map(a => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Asset name
+            <input required value={assetName} onChange={e => setAssetName(e.target.value)} />
+          </label>
+          <label>
+            Category
+            <select value={assetCategory} onChange={e => setAssetCategory(e.target.value)}>
+              <option value="real-estate">Real estate</option>
+              <option value="vehicle">Vehicle</option>
+              <option value="aviation">Aviation</option>
+              <option value="collectible">Collectible</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>
+            Purchase cost (USD)
+            <input
+              required
+              inputMode="decimal"
+              value={assetCost}
+              onChange={e => setAssetCost(e.target.value)}
+            />
+          </label>
+          <label>
+            Estimated current value (USD)
+            <input
+              inputMode="decimal"
+              value={assetValue}
+              onChange={e => setAssetValue(e.target.value)}
+              placeholder="Defaults to purchase cost"
+            />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !account}>
+            Record asset purchase
+          </button>
+        </form>
+      </Collapsible>
+      <Collapsible title="Make an investment" description="Shares, funds and other holdings">
+        <form className="form-card" aria-busy={busy} onSubmit={buyInvestment}>
+          <h3>Acquire investment</h3>
+          <label>
+            Payment account
+            <select required value={accountId} onChange={e => setAccount(e.target.value)}>
+              {accounts.map(a => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Investment name
+            <input required value={investmentName} onChange={e => setInvestmentName(e.target.value)} />
+          </label>
+          <label>
+            Asset class
+            <input required value={assetClass} onChange={e => setAssetClass(e.target.value)} />
+          </label>
+          <label>
+            Units
+            <input required inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} />
+          </label>
+          <label>
+            Cost basis (USD)
+            <input
+              required
+              inputMode="decimal"
+              value={investmentCost}
+              onChange={e => setInvestmentCost(e.target.value)}
+            />
+          </label>
+          <label>
+            Current value (USD)
+            <input
+              inputMode="decimal"
+              value={investmentValue}
+              onChange={e => setInvestmentValue(e.target.value)}
+              placeholder="Defaults to cost basis"
+            />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !account}>
+            Record investment
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Personal liabilities</h3>
         <button disabled={busy || !account} onClick={borrow}>

@@ -1,23 +1,37 @@
-/* Design tokens for the phone. Every new component reads these instead of
+/* Design tokens for the phone. Every component reads these instead of
    hard-coding colours or sizes, so one change here restyles the whole phone.
-   Text never goes below --text-xs (12px). */
+   Text never goes below --text-xs (12px).
+
+   Two layers:
+   - Shell tokens (:root): the wallpaper, lock screen, home screen, shade and
+     drawer always sit on the dark wallpaper, whatever the theme.
+   - App tokens (--app-*): every app screen, sheet and the navigation bar while an
+     app is open. They change with the Light/Dark setting in Settings › Appearance,
+     applied as .theme-light or .theme-dark on .phone-environment (see App.jsx). */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root{
   /* Type */
   --font-sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-serif:Georgia,'Times New Roman',serif;
   --text-xs:12px;
   --text-sm:13px;
+  --text-base:14px;
   --text-md:15px;
   --text-lg:17px;
   --text-xl:22px;
   --text-2xl:28px;
+  --text-title:30px;
+  --text-figure:34px;
   --text-clock-home:52px;
   --text-clock-lock:92px;
   --weight-light:300;
   --weight-regular:400;
   --weight-medium:500;
   --weight-semibold:600;
+  --weight-bold:700;
+  --leading-tight:1.25;
+  --leading-body:1.5;
 
   /* Spacing (4px scale) */
   --space-1:4px;
@@ -27,20 +41,31 @@
   --space-5:20px;
   --space-6:24px;
   --space-8:32px;
+  --space-10:40px;
+  /* Side margin of every app screen: cards, lists and section titles line up on it. */
+  --app-gutter:16px;
 
   /* Shape */
+  --radius-xs:8px;
   --radius-sm:12px;
   --radius-md:16px;
   --radius-lg:22px;
   --radius-xl:28px;
+  --radius-card:24px;
   --radius-app-icon:18px;
   --radius-pill:999px;
 
   /* Sizes */
   --touch-target:44px;
+  --toolbar-height:56px;
   --app-icon-size:56px;
+  --avatar-row:44px;
   --status-bar-height:36px;
   --navigation-bar-height:48px;
+
+  /* Motion */
+  --ease-standard:cubic-bezier(.2,0,0,1);
+  --duration-short:.16s;
 
   /* Colour: shell surfaces sit on the wallpaper, so they are dark glass. */
   --wallpaper:radial-gradient(circle at 78% 22%,#c98b5a 0,#7a4e58 18%,transparent 46%),
@@ -50,6 +75,7 @@
   --surface-glass-strong:rgba(34,38,56,.94);
   --surface-panel:#0b0e18;
   --surface-tile:rgba(255,255,255,.12);
+  --surface-recents:#10131f;
   --text-on-dark:#ffffff;
   --text-on-dark-muted:#c9ceda;
   --text-on-dark-soft:#e4e7ef;
@@ -61,17 +87,94 @@
   --attention:#f5c46b;
   --danger:#d9534f;
   --focus-ring:#8fb2ff;
+  --scrim:rgba(8,10,18,.5);
 
-  /* Colour: light sheets that slide up over an app (forms and confirmations). */
-  --scrim:rgba(8,10,18,.45);
-  --surface-sheet:#ffffff;
-  --surface-input:#f8f9fb;
-  --border-on-light:#cdd3dd;
-  --handle-on-light:#d5d8df;
-  --text-on-light:#14161b;
-  --text-on-light-muted:#3a3f4a;
-  --text-on-light-soft:#5b606b;
-  --surface-app-light:#f6f6f8;
-  --border-app-light:#ecedf1;
-  --surface-recents:#10131f;
+  /* Colour: the call screen is dark in both themes, like a real phone's. */
+  --call-background:radial-gradient(circle at 50% 37%,#384f84,transparent 50%),linear-gradient(150deg,#162141,#090f24);
+  --call-control:rgba(255,255,255,.12);
+  --call-accept:#1fae6a;
+  --call-decline:#e04a5c;
+
+  /* Colour: summary cards at the top of an app (balances, briefings). Deep ink with a
+     brass label in both themes, the office's signature. */
+  --hero-background:linear-gradient(140deg,#1d2a4d 0%,#141c34 62%,#10162a 100%);
+  --hero-text:#ffffff;
+  --hero-text-muted:#c6cfe2;
+  --hero-label:#e2c48f;
+  --hero-tile:rgba(255,255,255,.09);
+  --hero-line:rgba(255,255,255,.14);
+}
+
+/* ---- Light theme (One UI light): soft grey canvas, white cards. ---- */
+.theme-light{
+  color-scheme:light;
+  --app-bg:#f3f4f6;
+  --app-toolbar:#f3f4f6;
+  --app-card:#ffffff;
+  --app-card-2:#eef0f3;          /* tonal fill: nested panels, chips, search boxes */
+  --app-card-pressed:#e6e8ec;
+  --app-sheet:#ffffff;
+  --app-ink:#14161b;             /* titles and body text */
+  --app-ink-2:#555b67;           /* secondary text: 6.8:1 on white */
+  --app-ink-3:#666c78;           /* captions and icons: 4.6:1 even on the tonal fill */
+  --app-line:#e4e6ea;
+  --app-field:#f5f6f8;
+  --app-field-line:#cfd3da;
+  --app-handle:#cfd3da;
+  --app-accent:#2f6ee8;          /* filled buttons and selection; white text 4.8:1 */
+  --app-accent-ink:#2560d6;      /* links and text buttons */
+  --app-accent-soft:#e7eefd;
+  --app-on-accent:#ffffff;
+  --app-positive:#17734c;
+  --app-positive-soft:#e3f4ec;
+  --app-negative:#c0392f;
+  --app-negative-soft:#fcebea;
+  --app-warning:#9a5d06;
+  --app-warning-soft:#fdf2df;
+  --app-bubble-in:#ffffff;
+  --app-bubble-in-ink:#14161b;
+  --app-bubble-out:#2f6ee8;
+  --app-bubble-out-ink:#ffffff;
+  --app-bubble-out-meta:#dbe6ff;
+  --app-chat-bg:#eef0f4;
+  --app-paper:#ffffff;
+  --app-paper-ink:#2a313e;
+  --app-shadow:0 1px 2px rgba(17,24,39,.04),0 2px 10px rgba(17,24,39,.04);
+}
+
+/* ---- Dark theme (One UI dark): near-black canvas, raised charcoal cards. ---- */
+.theme-dark{
+  color-scheme:dark;
+  --app-bg:#050608;
+  --app-toolbar:#050608;
+  --app-card:#18191d;
+  --app-card-2:#24262b;
+  --app-card-pressed:#2c2e34;
+  --app-sheet:#1c1d22;
+  --app-ink:#f2f3f5;
+  --app-ink-2:#b0b5bf;           /* 8.6:1 on cards */
+  --app-ink-3:#8f949e;           /* 5.6:1 on cards */
+  --app-line:#2b2d33;
+  --app-field:#24262b;
+  --app-field-line:#3a3d44;
+  --app-handle:#4a4d55;
+  --app-accent:#2f6ae6;          /* filled buttons; white text 4.9:1 */
+  --app-accent-ink:#86acff;
+  --app-accent-soft:#1d2a47;
+  --app-on-accent:#ffffff;
+  --app-positive:#4cd49a;
+  --app-positive-soft:#14302a;
+  --app-negative:#ff7b72;
+  --app-negative-soft:#3a1c1c;
+  --app-warning:#f2b95a;
+  --app-warning-soft:#35290f;
+  --app-bubble-in:#24262b;
+  --app-bubble-in-ink:#f2f3f5;
+  --app-bubble-out:#2f64d6;
+  --app-bubble-out-ink:#ffffff;
+  --app-bubble-out-meta:#d4e0ff;
+  --app-chat-bg:#050608;
+  --app-paper:#1c1d22;
+  --app-paper-ink:#d9dce2;
+  --app-shadow:none;
 }

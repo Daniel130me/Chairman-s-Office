@@ -26,7 +26,7 @@ export function Contacts({ state, onBack, openContact }) {
         />
       </div>
       <div className="list-area">
-        <p className="section-label">YOUR NETWORK</p>
+        <p className="section-label">Your network</p>
         {contacts.map(person => (
           <button key={person.id} className="contact-row" onClick={() => openContact(person)}>
             <Avatar name={person.name} />

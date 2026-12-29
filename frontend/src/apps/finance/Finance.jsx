@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, usd, shortDate } from '../../api.js';
 import CorporateFinance from '../../CorporateFinance.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 /** Transactions shown on the Bank home screen (the server sends the latest 100). */
 const RECENT_ACTIVITY_LIMIT = 25;
 
@@ -146,78 +147,82 @@ export function Finance({ state, onBack, onChange, notify }) {
           </div>
         ))}
       </div>
-      <form className="form-card" aria-busy={busy} onSubmit={submit}>
-        <h3>New transaction</h3>
-        <label>
-          Company
-          <select value={company} onChange={e => setCompany(e.target.value)}>
-            {state.companies.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Type
-          <select value={kind} onChange={e => setKind(e.target.value)}>
-            <option value="expense">Expense</option>
-            <option value="sale">Customer receipt</option>
-            <option value="capital">Capital contribution</option>
-          </select>
-        </label>
-        <label>
-          Amount (USD)
-          <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
-        </label>
-        <label>
-          Description
-          <input required value={description} onChange={e => setDescription(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !company}>
-          Record transaction
-        </button>
-      </form>
-      <form className="form-card" aria-busy={busy} onSubmit={assign}>
-        <h3>Delegate a company task</h3>
-        <label>
-          Task type
-          <select value={taskType} onChange={e => setTaskType(e.target.value)}>
-            <option value="general">General instruction (tracked)</option>
-            <option value="financial-review">Financial review</option>
-            <option value="contract-review">Contract review</option>
-            <option value="investigation-review">Investigation review</option>
-            <option value="employee-review">Employee review</option>
-            <option value="portfolio-review">Portfolio review</option>
-            <option value="meeting-preparation">Meeting preparation</option>
-            <option value="prepare-briefing">Prepare executive briefing</option>
-          </select>
-        </label>
-        <label>
-          Executive
-          <select required value={assignee} onChange={e => setAssignee(e.target.value)}>
-            <option value="">Choose executive</option>
-            {state.contacts
-              .filter(c => c.kind === 'internal')
-              .map(c => (
+      <Collapsible title="New transaction" description="Record money in or out of a company">
+        <form className="form-card" aria-busy={busy} onSubmit={submit}>
+          <h3>New transaction</h3>
+          <label>
+            Company
+            <select value={company} onChange={e => setCompany(e.target.value)}>
+              {state.companies.map(c => (
                 <option key={c.id} value={c.id}>
-                  {c.name} · {c.title}
+                  {c.name}
                 </option>
               ))}
-          </select>
-        </label>
-        <label>
-          Title
-          <input required value={title} onChange={e => setTitle(e.target.value)} />
-        </label>
-        <label>
-          Instructions
-          <textarea required value={detail} onChange={e => setDetail(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !assignee}>
-          Assign task
-        </button>
-      </form>
+            </select>
+          </label>
+          <label>
+            Type
+            <select value={kind} onChange={e => setKind(e.target.value)}>
+              <option value="expense">Expense</option>
+              <option value="sale">Customer receipt</option>
+              <option value="capital">Capital contribution</option>
+            </select>
+          </label>
+          <label>
+            Amount (USD)
+            <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+          </label>
+          <label>
+            Description
+            <input required value={description} onChange={e => setDescription(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !company}>
+            Record transaction
+          </button>
+        </form>
+      </Collapsible>
+      <Collapsible title="Delegate a company task" description="Give an executive work to do">
+        <form className="form-card" aria-busy={busy} onSubmit={assign}>
+          <h3>Delegate a company task</h3>
+          <label>
+            Task type
+            <select value={taskType} onChange={e => setTaskType(e.target.value)}>
+              <option value="general">General instruction (tracked)</option>
+              <option value="financial-review">Financial review</option>
+              <option value="contract-review">Contract review</option>
+              <option value="investigation-review">Investigation review</option>
+              <option value="employee-review">Employee review</option>
+              <option value="portfolio-review">Portfolio review</option>
+              <option value="meeting-preparation">Meeting preparation</option>
+              <option value="prepare-briefing">Prepare executive briefing</option>
+            </select>
+          </label>
+          <label>
+            Executive
+            <select required value={assignee} onChange={e => setAssignee(e.target.value)}>
+              <option value="">Choose executive</option>
+              {state.contacts
+                .filter(c => c.kind === 'internal')
+                .map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Title
+            <input required value={title} onChange={e => setTitle(e.target.value)} />
+          </label>
+          <label>
+            Instructions
+            <textarea required value={detail} onChange={e => setDetail(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !assignee}>
+            Assign task
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Delegated tasks</h3>
         {(state.economy?.tasks || []).map(t => (

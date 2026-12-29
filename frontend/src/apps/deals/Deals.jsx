@@ -31,7 +31,7 @@ export function Deals({ state, onBack, onChange, notify }) {
         <HandCoins size={27} />
         <div>
           <h3>Commercial opportunities</h3>
-          <p>Make considered choices. Every decision has consequences.</p>
+          <p>Customers, tenders and bids across your group.</p>
         </div>
       </div>
       <div className="content-section">

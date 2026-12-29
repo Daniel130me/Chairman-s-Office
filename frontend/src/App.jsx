@@ -74,6 +74,7 @@ import { useDeviceStatus } from './shell/useDeviceStatus.js';
 import { useDrawnStatusBar } from './shell/useDrawnStatusBar.js';
 import { useSystemBack } from './shell/useSystemBack.js';
 import { SheetHost } from './ui/sheet/SheetHost.jsx';
+import { themeClass } from './theme/theme.js';
 import { SheetProvider, useSheetController } from './ui/sheet/useSheet.js';
 import { dayLabel } from './ui/format.js';
 function App({}) {
@@ -959,7 +960,7 @@ function App({}) {
   const nextItem = nextAgendaItem(world, clock.getTime());
   return (
     <SheetProvider value={sheet}>
-      <div className={'phone-environment ' + (world.settings?.theme === 'light' ? 'light' : '')}>
+      <div className={'phone-environment ' + themeClass(world.settings)}>
         <div
           className={
             'phone-screen' +

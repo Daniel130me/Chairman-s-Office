@@ -3,6 +3,7 @@ import RichText from '../../RichText.jsx';
 import { ArrowUpRight, RefreshCw, Globe2 } from 'lucide-react';
 import { api, shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
+import { scoreWord, LEVEL_WORDS } from '../../ui/format.js';
 export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
   const [refreshing, setRefreshing] = useState(false);
   const percentFromBps = value =>
@@ -59,8 +60,8 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
         ))}
         {!(state.realWorldSignals || []).length && (
           <p className="settings-note">
-            No sourced indicators are available yet. The world engine refreshes exchange rates, macroeconomic
-            indicators and local weather when external sources respond.
+            No market readings yet. Exchange rates, economic indicators and local weather arrive here as your
+            sources report them.
           </p>
         )}
       </div>
@@ -94,7 +95,8 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
               {o.organization_type} · {o.sector} · {o.market_position}
             </p>
             <p>
-              Reputation {o.reputation}/100 · Competitive pressure {o.competitive_pressure}/100
+              Reputation {scoreWord(o.reputation, LEVEL_WORDS).toLowerCase()} · Competitive pressure{' '}
+              {scoreWord(o.competitive_pressure, LEVEL_WORDS).toLowerCase()}
             </p>
             <RichText text={o.strategy} />
           </div>
@@ -107,8 +109,9 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
             <b>{r.contact_name}</b>
             <RichText text={r.reason} />
             <p>
-              Trust {r.before_state.trust} → {r.after_state.trust} · Tension {r.before_state.tension} →{' '}
-              {r.after_state.tension}
+              Trust {scoreWord(r.before_state.trust).toLowerCase()} → {scoreWord(r.after_state.trust).toLowerCase()}{' '}
+              · Tension {scoreWord(r.before_state.tension, LEVEL_WORDS).toLowerCase()} →{' '}
+              {scoreWord(r.after_state.tension, LEVEL_WORDS).toLowerCase()}
             </p>
           </div>
         ))}

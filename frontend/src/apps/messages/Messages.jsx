@@ -38,7 +38,7 @@ export function Messages({ state, onBack, onOpen, onGroupOpen }) {
             </div>
           </button>
         ))}
-        {groups.length > 0 && <p className="section-label">INTERNAL BUSINESS CONVERSATIONS</p>}
+        {groups.length > 0 && <p className="section-label">Conversations between your team</p>}
         {groups.map(c => (
           <button key={c.id} className="contact-row message-row" onClick={() => onGroupOpen(c)}>
             <Avatar name={(c.participants || []).map(p => p.name).join(' · ') || c.title} />

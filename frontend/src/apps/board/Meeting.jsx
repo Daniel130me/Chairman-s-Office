@@ -8,6 +8,7 @@ import { mayAutoDebate } from '../../meeting-overlap.mjs';
 import { useExecutiveVoice } from '../../useExecutiveVoice.js';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 export function Meeting({ m, state, onBack, onChange, notify }) {
   const { ask, confirm } = useSheet();
   const [text, setText] = useState(''),
@@ -422,7 +423,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
   return (
     <div className="meeting-app">
       <div className="meeting-top">
-        <button className="icon-circle" onClick={onBack}>
+        <button className="icon-circle" onClick={onBack} aria-label="Back">
           <ChevronLeft />
         </button>
         <div>
@@ -433,6 +434,8 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
           className="icon-circle"
           onClick={toggleVoice}
           title={voiceEnabled ? 'Turn executive voice playback off' : 'Turn executive voice playback on'}
+          aria-label={voiceEnabled ? 'Turn executive voice playback off' : 'Turn executive voice playback on'}
+          aria-pressed={voiceEnabled}
         >
           {voiceEnabled ? <Volume2 /> : <VolumeX />}
         </button>
@@ -526,19 +529,21 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
               </div>
             ))}
           {!ended && (
-            <form className="form-card" aria-busy={motionBusy} onSubmit={createMotion}>
-              <label>
-                Motion title
-                <input required value={motionTitle} onChange={e => setMotionTitle(e.target.value)} />
-              </label>
-              <label>
-                Proposed resolution
-                <textarea required value={motionText} onChange={e => setMotionText(e.target.value)} />
-              </label>
-              <button type="submit" className="primary-btn" disabled={motionBusy}>
-                Open advisory vote
-              </button>
-            </form>
+            <Collapsible title="Propose a resolution" description="Ask the board for an advisory vote">
+              <form className="form-card" aria-busy={motionBusy} onSubmit={createMotion}>
+                <label>
+                  Motion title
+                  <input required value={motionTitle} onChange={e => setMotionTitle(e.target.value)} />
+                </label>
+                <label>
+                  Proposed resolution
+                  <textarea required value={motionText} onChange={e => setMotionText(e.target.value)} />
+                </label>
+                <button type="submit" className="primary-btn" disabled={motionBusy}>
+                  Open advisory vote
+                </button>
+              </form>
+            </Collapsible>
           )}
           <button disabled={motionBusy} onClick={() => onChange()}>
             Refresh votes
@@ -548,27 +553,6 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
       </div>
       {!ended ? (
         <div className="meeting-compose">
-          <div className="meeting-note">
-            <label>
-              <input
-                type="checkbox"
-                checked={autoDebate}
-                onChange={e => {
-                  holdAuto.current = false;
-                  setAutoDebate(e.target.checked);
-                }}
-              />{' '}
-              Let them keep debating
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={overlapEnabled}
-                onChange={e => setOverlapEnabled(e.target.checked)}
-              />{' '}
-              Let executives cut in briefly
-            </label>
-          </div>
           {debateSource && members.length > 1 && !busy && !voice.speaker && (
             <div className="meeting-note">
               <button type="button" onClick={continueDebate}>
@@ -584,19 +568,17 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
               </button>
             </div>
           )}
-          <div className="meeting-note">
-            <label>
-              Address{' '}
-              <select value={directed} onChange={e => setDirected(e.target.value)}>
-                <option value="">Entire board</option>
-                {members.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} · {c.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <label className="meeting-address">
+            To
+            <select value={directed} onChange={e => setDirected(e.target.value)}>
+              <option value="">Entire board</option>
+              {members.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
           {micActive ? (
             <div className="meeting-note" role="status">
               {streamMic.active ? 'Streaming microphone: ' + streamMic.phase : 'Microphone: ' + mic.phase} ·{' '}
@@ -611,46 +593,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
               </button>
               {streamMic.caption && <p aria-live="polite">Live caption: {streamMic.caption}</p>}
             </div>
-          ) : (
-            <div className="meeting-note">
-              <button
-                type="button"
-                disabled={!mic.supported || listening}
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: 'Turn on the hands-free mic?',
-                      message:
-                        'The board will hear you without you pressing a button. What you say is written into the meeting minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom.',
-                      confirmLabel: 'Turn on',
-                    })
-                  )
-                    void mic.start();
-                }}
-              >
-                Enable hands-free mic
-              </button>
-              {streamingAvailable && (
-                <button
-                  type="button"
-                  disabled={!streamMic.supported || listening}
-                  onClick={async () => {
-                    if (
-                      await confirm({
-                        title: 'Turn on the streaming mic?',
-                        message:
-                          'Your microphone stays open and the board follows you word by word, including background sound while it is on. Only what you finish saying goes into the minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom or put the phone away.',
-                        confirmLabel: 'Turn on',
-                      })
-                    )
-                      void streamMic.start();
-                  }}
-                >
-                  Enable streaming mic
-                </button>
-              )}
-            </div>
-          )}
+          ) : null}
           <textarea
             aria-label="Address the board"
             value={text}
@@ -658,7 +601,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
             placeholder="Address the board or ask a question…"
             rows={2}
           />
-          <div>
+          <div className="meeting-actions">
             <button className="text-danger" onClick={end} disabled={!!currentRound || busy}>
               Conclude
             </button>
@@ -680,6 +623,71 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
             </button>
           </div>
           {retryText && <small>Unconfirmed submission retained in the text box for retry.</small>}
+          {/* Settings for how the meeting runs stay one tap away so the chat keeps its room. */}
+          <details className="meeting-options">
+            <summary>Meeting options</summary>
+            <div className="meeting-option-list">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={autoDebate}
+                  onChange={e => {
+                    holdAuto.current = false;
+                    setAutoDebate(e.target.checked);
+                  }}
+                />{' '}
+                Let them keep debating
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={overlapEnabled}
+                  onChange={e => setOverlapEnabled(e.target.checked)}
+                />{' '}
+                Let executives cut in briefly
+              </label>
+            </div>
+            {!micActive && (
+              <div className="card-actions">
+                <button
+                  type="button"
+                  disabled={!mic.supported || listening}
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: 'Turn on the hands-free mic?',
+                        message:
+                          'The board will hear you without you pressing a button. What you say is written into the meeting minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom.',
+                        confirmLabel: 'Turn on',
+                      })
+                    )
+                      void mic.start();
+                  }}
+                >
+                  Enable hands-free mic
+                </button>
+                {streamingAvailable && (
+                  <button
+                    type="button"
+                    disabled={!streamMic.supported || listening}
+                    onClick={async () => {
+                      if (
+                        await confirm({
+                          title: 'Turn on the streaming mic?',
+                          message:
+                            'Your microphone stays open and the board follows you word by word, including background sound while it is on. Only what you finish saying goes into the minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom or put the phone away.',
+                          confirmLabel: 'Turn on',
+                        })
+                      )
+                        void streamMic.start();
+                    }}
+                  >
+                    Enable streaming mic
+                  </button>
+                )}
+              </div>
+            )}
+          </details>
         </div>
       ) : (
         <div className="meeting-concluded">

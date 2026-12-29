@@ -3,7 +3,10 @@ import RichText from '../../RichText.jsx';
 import { api, usd, shortDate } from '../../api.js';
 import { PerformanceCard } from './PerformanceCard.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
+import { Avatar } from '../../ui/Avatar.jsx';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { revealOnMount } from '../../ui/reveal.js';
 function CharacterPerformance({ state, onChange, notify }) {
   const { ask } = useSheet();
   const [actor, setActor] = useState(''),
@@ -114,9 +117,9 @@ function CharacterPerformance({ state, onChange, notify }) {
   );
   return (
     <div className="content-section">
-      <h3>Performance &amp; reputation</h3>
+      <h3>Performance</h3>
       <p className="subtle">
-        Ranks compare active internal characters within their role family. Scores reflect evidence, not
+        Ranks compare people in the same kind of role. Scores reflect evidence, not
         personality, agreement with the Chairman or unproven allegations.
       </p>
       {scores
@@ -124,6 +127,7 @@ function CharacterPerformance({ state, onChange, notify }) {
         .map(p => (
           <PerformanceCard key={p.id} p={p} compact />
         ))}
+      <Collapsible title="Record an assessment" description="Write feedback backed by recorded evidence">
       <form className="form-card" aria-busy={busy} onSubmit={save}>
         <h3>Record an evidence-based assessment</h3>
         <p className="subtle">
@@ -131,7 +135,7 @@ function CharacterPerformance({ state, onChange, notify }) {
           review record.
         </p>
         <label>
-          Character
+          Person
           <select
             required
             value={actor}
@@ -141,7 +145,7 @@ function CharacterPerformance({ state, onChange, notify }) {
               setRefs([]);
             }}
           >
-            <option value="">Select character</option>
+            <option value="">Select person</option>
             {state.contacts.map(c => (
               <option key={c.id} value={c.id}>
                 {c.name} · {c.title}
@@ -221,7 +225,7 @@ function CharacterPerformance({ state, onChange, notify }) {
         {(kind === 'judgment' || investigation) && (
           <label>
             {investigation
-              ? 'How does the evidence establish this character’s responsibility?'
+              ? 'How does the evidence establish this person’s responsibility?'
               : 'What was reasonably knowable when the decision was made?'}
             <textarea required value={context} onChange={e => setContext(e.target.value)} maxLength={1800} />
           </label>
@@ -260,6 +264,7 @@ function CharacterPerformance({ state, onChange, notify }) {
           Record assessment
         </button>
       </form>
+      </Collapsible>
       {reviewRows.map(r => (
         <div className="detail-section" key={r.id}>
           <b>{r.outcome}</b>
@@ -322,7 +327,7 @@ export function Employees({ state, onBack, onChange, notify }) {
   async function decide(h, decision) {
     const reason = await askText(ask, {
       title: 'Record your decision',
-      label: 'Reason for ' + decision,
+      label: decision === 'approved' ? 'Why are you approving it?' : 'Why are you rejecting it?',
       type: 'textarea',
     });
     if (!reason?.trim()) return;
@@ -344,107 +349,22 @@ export function Employees({ state, onBack, onChange, notify }) {
   return (
     <>
       <AppHeader title="Employees" back={onBack} />
-      <CharacterPerformance state={state} onChange={onChange} notify={notify} />
       <div className="content-section">
-        <h3>Existing leadership directory</h3>
-        {state.contacts
-          .filter(c => c.kind === 'internal' && !(state.employees || []).some(e => e.contact_id === c.id))
-          .map(c => (
-            <div key={c.id} className="finance-company">
-              <div>
-                <b>{c.name}</b>
-                <small>{c.title}</small>
-              </div>
-            </div>
-          ))}
-        <p className="subtle">Non-employee governance contacts and uncontracted appointments appear here.</p>
-      </div>
-      <form className="form-card" aria-busy={busy} onSubmit={hire}>
-        <h3>Appoint an employee</h3>
-        <label>
-          Company
-          <select value={company} onChange={e => setCompany(e.target.value)}>
-            {state.companies.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Name
-          <input required value={name} onChange={e => setName(e.target.value)} />
-        </label>
-        <label>
-          Role
-          <input required value={title} onChange={e => setTitle(e.target.value)} />
-        </label>
-        <label>
-          Agreed annual salary (USD)
-          <input required inputMode="decimal" value={salary} onChange={e => setSalary(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !company}>
-          Hire employee
-        </button>
-      </form>
-      <div className="content-section">
-        <h3>Employment records</h3>
-        {(state.employees || []).map(e => (
-          <div className="detail-section" key={e.id}>
-            <b>
-              {e.name} · {e.job_title}
-            </b>
-            <p>
-              {e.company_name} · {e.status}
-            </p>
-            <p>Annual salary: {usd(e.annual_salary)}</p>
-            {e.separation_type && (
-              <p>
-                Separation: {e.separation_type} · {e.termination_reason}
-              </p>
-            )}
-            {e.disposed_at && <p>Employment continues with former subsidiary · read-only.</p>}
-            {!e.disposed_at && e.status === 'active' && (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setSelected(e);
-                  setReason('');
-                }}
-              >
-                End employment
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-      {selected && (
-        <form className="form-card" aria-busy={busy} onSubmit={fire}>
-          <h3>End employment: {selected.name}</h3>
-          <p>Contact and communication history will be retained. Open tasks will be cancelled.</p>
-          <label>
-            Reason
-            <textarea required value={reason} onChange={e => setReason(e.target.value)} />
-          </label>
-          <button type="submit" className="primary-btn" disabled={busy}>
-            Confirm termination
-          </button>
-          <button type="button" onClick={() => setSelected(null)}>
-            Keep employee
-          </button>
-        </form>
-      )}
-      <div className="content-section">
-        <h3>HR activity &amp; proposals</h3>
+        <h3>HR proposals</h3>
         {!(state.hrCases || []).length && (
-          <p>No HR cases yet. Reviews use completed tasks; vacancies use recorded departures.</p>
+          <p className="subtle">Nothing waiting. HR brings reviews and vacancies here when they arise.</p>
         )}
         {(state.hrCases || []).map(h => (
           <div className="detail-section" key={h.id}>
-            <b>{h.title}</b>
-            <p>
-              {h.company_name} · {h.kind} · {h.status}
-            </p>
+            <div className="card-head">
+              <div>
+                <b>{h.title}</b>
+                <small>
+                  {h.company_name} · {h.kind}
+                </small>
+              </div>
+              <span className={'status-pill' + (h.status === 'ready' ? ' warning' : '')}>{h.status}</span>
+            </div>
             <p>
               {h.actor_name || 'HR'}
               {h.effective_on ? ' · Effective ' + h.effective_on : ''}
@@ -487,6 +407,108 @@ export function Employees({ state, onBack, onChange, notify }) {
             )}
           </div>
         ))}
+      </div>
+      <div className="content-section">
+        <h3>Leadership</h3>
+        <p className="subtle">Board members and appointments that sit outside the payroll.</p>
+        {state.contacts
+          .filter(c => c.kind === 'internal' && !(state.employees || []).some(e => e.contact_id === c.id))
+          .map(c => (
+            <div key={c.id} className="finance-company">
+              <div>
+                <Avatar name={c.name} size={40} />
+                <div>
+                  <b>{c.name}</b>
+                  <small>{c.title}</small>
+                </div>
+              </div>
+            </div>
+          ))}
+      </div>
+      <div className="content-section">
+        <h3>On the payroll</h3>
+        {!(state.employees || []).length && <p className="subtle">Nobody has been hired yet.</p>}
+        {(state.employees || []).map(e => (
+          <div className="detail-section" key={e.id}>
+            <div className="card-head">
+              <div>
+                <b>{e.name}</b>
+                <small>
+                  {e.job_title} · {e.company_name}
+                </small>
+              </div>
+              <span className={'status-pill' + (e.status === 'active' ? ' positive' : '')}>{e.status}</span>
+            </div>
+            <p>Annual salary: {usd(e.annual_salary)}</p>
+            {e.separation_type && (
+              <p>
+                Separation: {e.separation_type} · {e.termination_reason}
+              </p>
+            )}
+            {e.disposed_at && <p>Employment continues with former subsidiary · read-only.</p>}
+            {!e.disposed_at && e.status === 'active' && (
+              <button
+                className="text-danger"
+                disabled={busy}
+                onClick={() => {
+                  setSelected(e);
+                  setReason('');
+                }}
+              >
+                End employment
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {selected && (
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={fire}>
+          <h3>End employment: {selected.name}</h3>
+          <p>Contact and communication history will be retained. Open tasks will be cancelled.</p>
+          <label>
+            Reason
+            <textarea required value={reason} onChange={e => setReason(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy}>
+            Confirm termination
+          </button>
+          <button type="button" className="form-secondary" onClick={() => setSelected(null)}>
+            Keep employee
+          </button>
+        </form>
+      )}
+      <CharacterPerformance state={state} onChange={onChange} notify={notify} />
+      <div className="content-section">
+        <Collapsible title="Appoint an employee" description="Hire someone into a group company">
+          <form className="form-card" aria-busy={busy} onSubmit={hire}>
+            <h3>Appoint an employee</h3>
+            <label>
+              Company
+              <select value={company} onChange={e => setCompany(e.target.value)}>
+                {state.companies.map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Name
+              <input required value={name} onChange={e => setName(e.target.value)} />
+            </label>
+            <label>
+              Role
+              <input required value={title} onChange={e => setTitle(e.target.value)} />
+            </label>
+            <label>
+              Agreed annual salary (USD)
+              <input required inputMode="decimal" value={salary} onChange={e => setSalary(e.target.value)} />
+            </label>
+            <button type="submit" className="primary-btn" disabled={busy || !company}>
+              Hire employee
+            </button>
+          </form>
+        </Collapsible>
       </div>
     </>
   );

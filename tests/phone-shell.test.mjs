@@ -60,7 +60,7 @@ test('weather is only shown when a real temperature signal exists', () => {
 });
 
 test('wealth sums company cash and keeps an unknown net worth unknown', () => {
-  assert.deepEqual(wealthSummary({companies: [{cash: '100'}, {cash: 50}, {cash: null}]}), {netWorth: null, companyCash: 150});
+  assert.deepEqual(wealthSummary({companies: [{cash: '100'}, {cash: 50}, {cash: null}]}), {netWorth: null, companyCash: 150, companyStakes: 0});
   assert.equal(wealthSummary({personalNetWorth: '2500'}).netWorth, 2500);
 });
 
@@ -132,7 +132,7 @@ test('agenda times say today or tomorrow on a 24-hour clock', () => {
 
 test('net worth is the Chairman’s stake in his companies plus personal wealth', () => {
   const companies = [{cash: 10, valuation: '1000', ownership_percentage: '100'}, {cash: 5, valuation: 400, ownership_percentage: 25}];
-  assert.deepEqual(wealthSummary({companies}), {netWorth: 1100, companyCash: 15});
+  assert.deepEqual(wealthSummary({companies}), {netWorth: 1100, companyCash: 15, companyStakes: 1100});
   assert.equal(wealthSummary({companies, personalNetWorth: '-100'}).netWorth, 1000);
   assert.equal(wealthSummary({companies: [{cash: 1, valuation: 'x'}]}).netWorth, null);
 });

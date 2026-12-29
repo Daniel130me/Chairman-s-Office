@@ -1,7 +1,7 @@
 import { Building2 } from 'lucide-react';
 import { usd } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
-import { initials } from '../../ui/format.js';
+import { companyMark } from '../../ui/format.js';
 export function Portfolio({ state, onBack }) {
   return (
     <>
@@ -21,7 +21,9 @@ export function Portfolio({ state, onBack }) {
         <h3>Group companies</h3>
         {state.companies.map(c => (
           <div key={c.id} className="company-card">
-            <div className="company-logo">{initials(c.name)}</div>
+            <div className="company-logo" aria-hidden="true">
+              {companyMark(c.name, state.world.name)}
+            </div>
             <div>
               <h4>{c.name}</h4>
               <p>{c.sector}</p>

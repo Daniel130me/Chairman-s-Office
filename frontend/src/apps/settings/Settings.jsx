@@ -146,7 +146,7 @@ export function Settings({ state, onBack, onChange, notify, onLogout, pwa, onUpd
           <Headphones size={20} />
           <div>
             <b>Call replies</b>
-            <small>Who writes what characters say on calls. Switch back any time.</small>
+            <small>Who writes what your people say on calls. Switch back any time.</small>
           </div>
           <select
             aria-label="Call replies"

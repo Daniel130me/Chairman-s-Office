@@ -4,6 +4,8 @@ import { api, usd, shortDate } from '../../api.js';
 import TravelConcierge from '../../TravelConcierge.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
+import { revealOnMount } from '../../ui/reveal.js';
 export function Travel({ state, onBack, onChange, notify }) {
   const { ask } = useSheet();
   const [type, setType] = useState('business'),
@@ -21,6 +23,11 @@ export function Travel({ state, onBack, onChange, notify }) {
     [personalAccount, setPersonalAccount] = useState(state.personalAccounts?.[0]?.id || ''),
     [company, setCompany] = useState(state.companies[0]?.id || ''),
     [busy, setBusy] = useState(false);
+  // The account list can change while the app is open; fall back to the first account so a
+  // select never shows one account while an empty id is sent.
+  const personalAccountId = (state.personalAccounts || []).some(a => a.id === personalAccount)
+    ? personalAccount
+    : state.personalAccounts?.[0]?.id || '';
   const trips = state.trips || [],
     bookings = state.travelBookings || [];
   async function create(e) {
@@ -65,7 +72,7 @@ export function Travel({ state, onBack, onChange, notify }) {
           description: detail,
           amount,
           paymentSource: type === 'personal' ? 'personal' : 'company',
-          personalAccountId: personalAccount,
+          personalAccountId,
           companyId: company,
           operationKey: crypto.randomUUID(),
         },
@@ -82,7 +89,7 @@ export function Travel({ state, onBack, onChange, notify }) {
     }
   }
   async function act(id, action) {
-    const reason = await askText(ask, { title: 'Reason for ' + action, label: 'Reason', type: 'textarea' });
+    const reason = await askText(ask, { title: 'Reason to ' + action, label: 'Reason', type: 'textarea' });
     if (!reason?.trim()) return;
     setBusy(true);
     try {
@@ -172,43 +179,45 @@ export function Travel({ state, onBack, onChange, notify }) {
     <>
       <AppHeader title="Travel & Lifestyle" back={onBack} />
       <TravelConcierge state={state} onChange={onChange} notify={notify} />
-      <form className="form-card" aria-busy={busy} onSubmit={create}>
-        <h3>Plan a trip</h3>
-        <label>
-          Trip type
-          <select value={type} onChange={e => setType(e.target.value)}>
-            <option value="business">Business</option>
-            <option value="personal">Personal</option>
-          </select>
-        </label>
-        <label>
-          Trip title
-          <input required value={title} onChange={e => setTitle(e.target.value)} />
-        </label>
-        <label>
-          Origin
-          <input required value={origin} onChange={e => setOrigin(e.target.value)} />
-        </label>
-        <label>
-          Destination
-          <input required value={destination} onChange={e => setDestination(e.target.value)} />
-        </label>
-        <label>
-          Purpose
-          <input required value={purpose} onChange={e => setPurpose(e.target.value)} />
-        </label>
-        <label>
-          Departure
-          <input required type="datetime-local" value={depart} onChange={e => setDepart(e.target.value)} />
-        </label>
-        <label>
-          Return
-          <input type="datetime-local" value={ret} onChange={e => setRet(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy}>
-          Create itinerary
-        </button>
-      </form>
+      <Collapsible title="Plan a trip" description="Business or personal travel">
+        <form className="form-card" aria-busy={busy} onSubmit={create}>
+          <h3>Plan a trip</h3>
+          <label>
+            Trip type
+            <select value={type} onChange={e => setType(e.target.value)}>
+              <option value="business">Business</option>
+              <option value="personal">Personal</option>
+            </select>
+          </label>
+          <label>
+            Trip title
+            <input required value={title} onChange={e => setTitle(e.target.value)} />
+          </label>
+          <label>
+            Origin
+            <input required value={origin} onChange={e => setOrigin(e.target.value)} />
+          </label>
+          <label>
+            Destination
+            <input required value={destination} onChange={e => setDestination(e.target.value)} />
+          </label>
+          <label>
+            Purpose
+            <input required value={purpose} onChange={e => setPurpose(e.target.value)} />
+          </label>
+          <label>
+            Departure
+            <input required type="datetime-local" value={depart} onChange={e => setDepart(e.target.value)} />
+          </label>
+          <label>
+            Return
+            <input type="datetime-local" value={ret} onChange={e => setRet(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy}>
+            Create itinerary
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Trips</h3>
         {trips.map(t => (
@@ -240,7 +249,7 @@ export function Travel({ state, onBack, onChange, notify }) {
         ))}
       </div>
       {trip && (
-        <form className="form-card" aria-busy={busy} onSubmit={add}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={add}>
           <h3>Add travel booking</h3>
           <label>
             Booking type
@@ -268,7 +277,7 @@ export function Travel({ state, onBack, onChange, notify }) {
           {type === 'personal' ? (
             <label>
               Personal payment account
-              <select value={personalAccount} onChange={e => setPersonalAccount(e.target.value)}>
+              <select value={personalAccountId} onChange={e => setPersonalAccount(e.target.value)}>
                 {(state.personalAccounts || []).map(a => (
                   <option key={a.id} value={a.id}>
                     {a.name}

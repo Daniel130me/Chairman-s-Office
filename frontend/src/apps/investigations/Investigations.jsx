@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 export function Investigations({ state, onBack, onChange, notify }) {
   const [title, setTitle] = useState(''),
     [allegation, setAllegation] = useState(''),
@@ -78,64 +79,66 @@ export function Investigations({ state, onBack, onChange, notify }) {
   return (
     <>
       <AppHeader title="Investigations" back={onBack} />
-      <form className="form-card" aria-busy={busy} onSubmit={open}>
-        <h3>Open a case</h3>
-        <p className="form-help">
-          Record a concern for review. This does not establish wrongdoing. All fields except company are
-          required.
-        </p>
-        <label>
-          Case title
-          <input
-            required
-            maxLength={160}
-            placeholder="e.g. Unusual procurement request"
-            value={title}
-            onChange={e => setTitle(e.target.value)}
-          />
-        </label>
-        <label>
-          Company
-          <select value={company} onChange={e => setCompany(e.target.value)}>
-            <option value="">Group-wide</option>
-            {state.companies
-              .filter(c => !c.disposed_at)
-              .map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label>
-          Concern or allegation
-          <textarea
-            required
-            rows={5}
-            maxLength={2000}
-            placeholder="Describe what happened and why it needs investigation."
-            value={allegation}
-            onChange={e => setAllegation(e.target.value)}
-          />
-        </label>
-        <label>
-          Initial severity
-          <select required value={severity} onChange={e => setSeverity(e.target.value)}>
-            <option value="low">Low</option>
-            <option value="moderate">Moderate</option>
-            <option value="high">High</option>
-            <option value="critical">Critical</option>
-          </select>
-        </label>
-        {formError && (
-          <p className="form-feedback error" role="alert">
-            {formError}
+      <Collapsible title="Open a case" description="Have a concern looked into">
+        <form className="form-card" aria-busy={busy} onSubmit={open}>
+          <h3>Open a case</h3>
+          <p className="form-help">
+            Record a concern for review. This does not establish wrongdoing. All fields except company are
+            required.
           </p>
-        )}
-        <button type="submit" className="primary-btn" disabled={busy}>
-          {busy ? 'Opening investigation…' : 'Open investigation'}
-        </button>
-      </form>
+          <label>
+            Case title
+            <input
+              required
+              maxLength={160}
+              placeholder="e.g. Unusual procurement request"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+            />
+          </label>
+          <label>
+            Company
+            <select value={company} onChange={e => setCompany(e.target.value)}>
+              <option value="">Group-wide</option>
+              {state.companies
+                .filter(c => !c.disposed_at)
+                .map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Concern or allegation
+            <textarea
+              required
+              rows={5}
+              maxLength={2000}
+              placeholder="Describe what happened and why it needs investigation."
+              value={allegation}
+              onChange={e => setAllegation(e.target.value)}
+            />
+          </label>
+          <label>
+            Initial severity
+            <select required value={severity} onChange={e => setSeverity(e.target.value)}>
+              <option value="low">Low</option>
+              <option value="moderate">Moderate</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </label>
+          {formError && (
+            <p className="form-feedback error" role="alert">
+              {formError}
+            </p>
+          )}
+          <button type="submit" className="primary-btn" disabled={busy}>
+            {busy ? 'Opening investigation…' : 'Open investigation'}
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Open and historical cases</h3>
         {cases.map(c => (

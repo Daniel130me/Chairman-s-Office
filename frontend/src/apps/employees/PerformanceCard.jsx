@@ -3,11 +3,14 @@ export function PerformanceCard({ p, compact = false }) {
   if (!p) return <p className="subtle">No assessment available.</p>;
   return (
     <div className="detail-section">
-      <div className="row-head">
-        <b>
-          {p.name} · {p.title}
-        </b>
-        <small>{p.rank ? 'Rank ' + p.rank + ' · ' + p.roleGroup : 'Unranked'}</small>
+      <div className="card-head">
+        <div>
+          <b>{p.name}</b>
+          <small>{p.title}</small>
+        </div>
+        <span className={'status-pill' + (p.rank ? ' accent' : '')}>
+          {p.rank ? 'Rank ' + p.rank + ' · ' + p.roleGroup : 'Unranked'}
+        </span>
       </div>
       <p>
         {p.score == null

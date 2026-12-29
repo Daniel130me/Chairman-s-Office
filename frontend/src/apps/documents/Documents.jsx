@@ -9,7 +9,9 @@ export function Documents({ state, onBack, onOpen }) {
         <FileText size={30} />
         <div>
           <strong>Executive archive</strong>
-          <p>{state.documents.length} documents · Private to your office</p>
+          <p>
+            {state.documents.length} {state.documents.length === 1 ? 'document' : 'documents'} · Private to your office
+          </p>
         </div>
       </div>
       <div className="content-section">

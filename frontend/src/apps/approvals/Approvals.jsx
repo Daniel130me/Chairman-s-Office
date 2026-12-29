@@ -4,6 +4,8 @@ import { api, usd } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Empty } from '../../ui/Empty.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
+import { statusTone } from '../../ui/format.js';
 function CharacterAuthority({ state, onChange, notify }) {
   const executives = (state.contacts || []).filter(c => c.kind === 'internal'),
     companies = (state.companies || []).filter(c => !c.disposed_at);
@@ -49,93 +51,95 @@ function CharacterAuthority({ state, onChange, notify }) {
   }
   return (
     <>
-      <form className="form-card" onSubmit={save} aria-busy={busy}>
-        <h3>Executive authority</h3>
-        <p className="form-help">
-          Delegation applies only to the selected executive, company and action. Employment changes and
-          contract activation remain reserved. Expenses post to the company ledger.
-        </p>
-        <label>
-          Executive
-          <select
-            required
-            value={actor}
-            onChange={e => {
-              setActor(e.target.value);
-              setReviewer('');
-            }}
-          >
-            <option value="">Select executive</option>
-            {executives.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name} · {c.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Company
-          <select required value={company} onChange={e => setCompany(e.target.value)}>
-            <option value="">Select company</option>
-            {companies.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Action
-          <select value={action} onChange={e => setAction(e.target.value)}>
-            <option value="assign-task">Assign tasks</option>
-            <option value="expense">Expense</option>
-          </select>
-        </label>
-        <label>
-          Authority
-          <select value={mode} onChange={e => setMode(e.target.value)}>
-            <option value="chairman">Chairman approval</option>
-            <option value="delegated">Delegated execution</option>
-            <option value="coapproval">Independent executive approval</option>
-            <option value="prohibited">Prohibited</option>
-          </select>
-        </label>
-        {mode === 'coapproval' && (
+      <Collapsible title="Delegate authority" description="Let an executive act within limits you set">
+        <form className="form-card" onSubmit={save} aria-busy={busy}>
+          <h3>Executive authority</h3>
+          <p className="form-help">
+            Delegation applies only to the selected executive, company and action. Employment changes and
+            contract activation remain reserved. Expenses post to the company ledger.
+          </p>
           <label>
-            Independent reviewer
-            <select required value={reviewer} onChange={e => setReviewer(e.target.value)}>
-              <option value="">Select reviewer</option>
-              {executives
-                .filter(c => c.id !== actor)
-                .map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+            Executive
+            <select
+              required
+              value={actor}
+              onChange={e => {
+                setActor(e.target.value);
+                setReviewer('');
+              }}
+            >
+              <option value="">Select executive</option>
+              {executives.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.title}
+                </option>
+              ))}
             </select>
           </label>
-        )}
-        {requiresLimits && (
-          <>
+          <label>
+            Company
+            <select required value={company} onChange={e => setCompany(e.target.value)}>
+              <option value="">Select company</option>
+              {companies.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Action
+            <select value={action} onChange={e => setAction(e.target.value)}>
+              <option value="assign-task">Assign tasks</option>
+              <option value="expense">Expense</option>
+            </select>
+          </label>
+          <label>
+            Authority
+            <select value={mode} onChange={e => setMode(e.target.value)}>
+              <option value="chairman">Chairman approval</option>
+              <option value="delegated">Delegated execution</option>
+              <option value="coapproval">Independent executive approval</option>
+              <option value="prohibited">Prohibited</option>
+            </select>
+          </label>
+          {mode === 'coapproval' && (
             <label>
-              Per-action limit (USD)
-              <input required inputMode="decimal" value={per} onChange={e => setPer(e.target.value)} />
+              Independent reviewer
+              <select required value={reviewer} onChange={e => setReviewer(e.target.value)}>
+                <option value="">Select reviewer</option>
+                {executives
+                  .filter(c => c.id !== actor)
+                  .map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
             </label>
-            <label>
-              Daily limit (USD)
-              <input required inputMode="decimal" value={daily} onChange={e => setDaily(e.target.value)} />
-            </label>
-          </>
-        )}
-        <label>
-          Delegation reason
-          <textarea required maxLength={700} value={reason} onChange={e => setReason(e.target.value)} />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button className="primary-btn" type="submit" disabled={busy || !actor || !company}>
-          Save authority policy
-        </button>
-      </form>
+          )}
+          {requiresLimits && (
+            <>
+              <label>
+                Per-action limit (USD)
+                <input required inputMode="decimal" value={per} onChange={e => setPer(e.target.value)} />
+              </label>
+              <label>
+                Daily limit (USD)
+                <input required inputMode="decimal" value={daily} onChange={e => setDaily(e.target.value)} />
+              </label>
+            </>
+          )}
+          <label>
+            Delegation reason
+            <textarea required maxLength={700} value={reason} onChange={e => setReason(e.target.value)} />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <button className="primary-btn" type="submit" disabled={busy || !actor || !company}>
+            Save authority policy
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Current authority grants</h3>
         {(state.characterAuthorityGrants || []).map(g => (
@@ -157,7 +161,7 @@ function CharacterAuthority({ state, onChange, notify }) {
         ))}
       </div>
       <div className="content-section">
-        <h3>Independent character decisions</h3>
+        <h3>Decisions your people made on their own</h3>
         {(state.characterDecisions || []).map(d => (
           <div className="detail-section" key={d.id}>
             <b>{d.decision?.title || 'Decision pending'}</b>
@@ -231,36 +235,47 @@ export function Approvals({ state, onBack, onChange, notify }) {
           .filter(x => x.status === 'pending')
           .map(x => (
             <div className="detail-section" key={x.id}>
-              <b>{x.title}</b>
-              <p>
-                {x.requester_name} · {x.requester_title} · {x.action_type}
-              </p>
+              <div className="card-head">
+                <div>
+                  <b>{x.title}</b>
+                  <small>
+                    {x.requester_name} · {x.requester_title}
+                  </small>
+                </div>
+                <span className="status-pill warning">{x.action_type}</span>
+              </div>
               <RichText text={x.reason} />
               <p>{x.company_name || 'Group-wide'}</p>
-              <button disabled={busy} onClick={() => decide(x, 'approved')}>
-                Approve
-              </button>
-              <button disabled={busy} onClick={() => decide(x, 'rejected')}>
-                Reject
-              </button>
+              <div className="card-actions">
+                <button className="primary-mini" disabled={busy} onClick={() => decide(x, 'approved')}>
+                  Approve
+                </button>
+                <button disabled={busy} onClick={() => decide(x, 'rejected')}>
+                  Reject
+                </button>
+              </div>
             </div>
           ))}
         {!rows.some(x => x.status === 'pending') && (
-          <Empty
-            title="No pending approvals"
-          />
+          <Empty title="Nothing waiting for you" description="Requests from your executives appear here." />
         )}
       </div>
       <div className="content-section">
         <h3>Decision history</h3>
+        {!rows.some(x => x.status !== 'pending') && <p className="subtle">No decisions recorded yet.</p>}
         {rows
           .filter(x => x.status !== 'pending')
           .map(x => (
             <div className="detail-section" key={x.id}>
-              <b>{x.title}</b>
-              <p>
-                {x.requester_name} · {x.action_type} · {x.status}
-              </p>
+              <div className="card-head">
+                <div>
+                  <b>{x.title}</b>
+                  <small>
+                    {x.requester_name} · {x.action_type}
+                  </small>
+                </div>
+                <span className={'status-pill ' + statusTone(x.status)}>{x.status}</span>
+              </div>
               <RichText text={x.reason} />
               {x.decision_reason && <p>Decision: {x.decision_reason}</p>}
               {x.last_error && (

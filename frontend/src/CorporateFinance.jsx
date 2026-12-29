@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { api, usd } from './api.js';
 
 import GroupPeriodReport from './GroupPeriodReport.jsx';
+import { revealOnMount } from './ui/reveal.js';
+import { quantity } from './ui/format.js';
 
 function DisposalReview({ holdingId, onTransfer }) {
   const [review, setReview] = useState(null),
@@ -80,7 +82,7 @@ function DisposalReview({ holdingId, onTransfer }) {
                   ))}
                   {r.details.lines?.map(l => (
                     <p key={l.id}>
-                      {l.item_name} · {l.received_quantity}/{l.quantity} received
+                      {l.item_name} · {quantity(l.received_quantity)}/{quantity(l.quantity)} received
                     </p>
                   ))}
                   {r.details.disputes?.map(d => (
@@ -296,45 +298,63 @@ export default function CorporateFinance({ state, notify, onChange, section = 'g
         <>
           <h3>Corporate group accounts</h3>
           <div className="detail-section">
-            <b>
-              {g.companyCount} companies · {g.subsidiaryCount} controlled subsidiaries
-            </b>
-            <p>
-              Cash {usd(g.cash)} · Assets {usd(g.assets)} · Liabilities {usd(g.liabilities)}
-            </p>
-            <p>
-              Revenue {usd(g.revenue)} · Expenses {usd(g.expenses)} · Net income {usd(g.netIncome)}
-            </p>
-            <p>
-              Group equity {usd(g.equity)} · Parent interest {usd(g.parentEquity)} · Minority interest{' '}
-              {usd(g.nonControllingInterest)}
-            </p>
-            <p>
-              Parent net income {usd(g.parentNetIncome)} · Minority income {usd(g.nonControllingIncome)}
-            </p>
-            <p>
-              Internal debt eliminated {usd(g.intercompanyEliminated)} · Investment eliminated{' '}
-              {usd(g.investmentEliminated)} · Net consolidation equity adjustment{' '}
-              {usd(g.openingEquityEliminated)} · Modelled goodwill {usd(g.goodwill)} · Group-only bargain
-              gains {usd(g.bargainPurchaseGains)} · Balance check {usd(g.balanceCheck)}
-            </p>
-            <p>
-              Control-retaining sales reclassified to equity: gains {usd(g.controlSaleGainsReclassified)} ·
-              losses {usd(g.controlSaleLossesReclassified)}
-            </p>
-            <small>{g.scope}</small>
-            {g.warnings.map(w => (
-              <p key={w}>{w}</p>
+            <div className="card-head">
+              <div>
+                <b>Consolidated position</b>
+                <small>
+                  {g.companyCount} companies · {g.subsidiaryCount} controlled subsidiaries
+                </small>
+              </div>
+            </div>
+            {[
+              ['Cash', g.cash],
+              ['Assets', g.assets],
+              ['Liabilities', g.liabilities],
+              ['Group equity', g.equity],
+              ['Revenue', g.revenue],
+              ['Expenses', g.expenses],
+              ['Net income', g.netIncome],
+            ].map(([label, value]) => (
+              <div className="fact-row" key={label}>
+                <span>{label}</span>
+                <b>{usd(value)}</b>
+              </div>
             ))}
+            {g.warnings.map(w => (
+              <p key={w} className="info-note">
+                {w}
+              </p>
+            ))}
+            {/* The accountant's breakdown stays one tap away, so the headline figures lead. */}
+            <details>
+              <summary>Consolidation detail</summary>
+              <p>
+                Parent interest {usd(g.parentEquity)} · Minority interest {usd(g.nonControllingInterest)}
+              </p>
+              <p>
+                Parent net income {usd(g.parentNetIncome)} · Minority income {usd(g.nonControllingIncome)}
+              </p>
+              <p>
+                Internal debt eliminated {usd(g.intercompanyEliminated)} · Investment eliminated{' '}
+                {usd(g.investmentEliminated)} · Net consolidation equity adjustment{' '}
+                {usd(g.openingEquityEliminated)} · Modelled goodwill {usd(g.goodwill)} · Group-only bargain
+                gains {usd(g.bargainPurchaseGains)} · Balance check {usd(g.balanceCheck)}
+              </p>
+              <p>
+                Control-retaining sales reclassified to equity: gains {usd(g.controlSaleGainsReclassified)} ·
+                losses {usd(g.controlSaleLossesReclassified)}
+              </p>
+              <p className="subtle">{g.scope}</p>
+            </details>
           </div>
           <GroupPeriodReport />
-          <h3>Observed group account history</h3>
-          <p>
-            Daily recorded positions (UTC), up to 90 observations. Income figures are cumulative at the
-            observation time, not daily profits. Missing days are not reconstructed.
+          <h3>Daily group positions</h3>
+          <p className="subtle">
+            Recorded each day (UTC), up to 90 days. Income figures are cumulative at the time recorded, not
+            daily profits.
           </p>
           {!(data.history || []).length && (
-            <p>No reconciled daily observations yet. The world engine will capture them automatically.</p>
+            <p className="empty-line">No daily positions recorded yet. Your finance team records them each day.</p>
           )}
           {(data.history || []).map(h => (
             <details className="detail-section" key={h.observed_day}>
@@ -774,7 +794,7 @@ export default function CorporateFinance({ state, notify, onChange, section = 'g
         </>
       )}
       {form && (
-        <form className="form-card" aria-busy={busy} onSubmit={submit}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={submit}>
           <h3>
             {form.type === 'refinance'
               ? 'Approve replacement financing'

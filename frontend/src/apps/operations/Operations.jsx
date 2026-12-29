@@ -5,6 +5,7 @@ import DisputePaymentPlans from '../../DisputePaymentPlans.jsx';
 import AdvancedOperations from '../../AdvancedOperations.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 export function Operations({ state, onBack, onChange, notify }) {
   const { ask } = useSheet();
   const companies = state.companies || [],
@@ -17,7 +18,7 @@ export function Operations({ state, onBack, onChange, notify }) {
     [title, setTitle] = useState(''),
     [counterparty, setCounterparty] = useState(''),
     [terms, setTerms] = useState(''),
-    [value, setValue] = useState('0'),
+    [value, setValue] = useState(''),
     [contractKey, setContractKey] = useState(() => crypto.randomUUID()),
     [period, setPeriod] = useState(() => {
       const d = new Date();
@@ -78,7 +79,7 @@ export function Operations({ state, onBack, onChange, notify }) {
       setTitle('');
       setCounterparty('');
       setTerms('');
-      setValue('0');
+      setValue('');
       setContractKey(crypto.randomUUID());
       await onChange();
       notify('Contract draft saved for review.');
@@ -135,28 +136,30 @@ export function Operations({ state, onBack, onChange, notify }) {
           </select>
         </label>
       </div>
-      <form className="form-card" aria-busy={busy} onSubmit={createInv}>
-        <h3>Issue customer invoice</h3>
-        <label>
-          Customer
-          <input required value={customer} onChange={e => setCustomer(e.target.value)} />
-        </label>
-        <label>
-          Description
-          <input required value={description} onChange={e => setDescription(e.target.value)} />
-        </label>
-        <label>
-          Amount (USD)
-          <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
-        </label>
-        <label>
-          Due date
-          <input type="date" required value={due} onChange={e => setDue(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !company}>
-          Issue invoice
-        </button>
-      </form>
+      <Collapsible title="Issue an invoice" description="Bill a customer">
+        <form className="form-card" aria-busy={busy} onSubmit={createInv}>
+          <h3>Issue customer invoice</h3>
+          <label>
+            Customer
+            <input required value={customer} onChange={e => setCustomer(e.target.value)} />
+          </label>
+          <label>
+            Description
+            <input required value={description} onChange={e => setDescription(e.target.value)} />
+          </label>
+          <label>
+            Amount (USD)
+            <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+          </label>
+          <label>
+            Due date
+            <input type="date" required value={due} onChange={e => setDue(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !company}>
+            Issue invoice
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Invoices</h3>
         {ops.invoices.map(x => (
@@ -182,28 +185,30 @@ export function Operations({ state, onBack, onChange, notify }) {
           </div>
         ))}
       </div>
-      <form className="form-card" aria-busy={busy} onSubmit={createCtr}>
-        <h3>Draft commercial contract</h3>
-        <label>
-          Title
-          <input required value={title} onChange={e => setTitle(e.target.value)} />
-        </label>
-        <label>
-          Counterparty
-          <input required value={counterparty} onChange={e => setCounterparty(e.target.value)} />
-        </label>
-        <label>
-          Contract value (USD)
-          <input required inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} />
-        </label>
-        <label>
-          Terms and conditions
-          <textarea required value={terms} onChange={e => setTerms(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !company}>
-          Save draft
-        </button>
-      </form>
+      <Collapsible title="Draft a contract" description="Agree terms with a customer or supplier">
+        <form className="form-card" aria-busy={busy} onSubmit={createCtr}>
+          <h3>Draft commercial contract</h3>
+          <label>
+            Title
+            <input required value={title} onChange={e => setTitle(e.target.value)} />
+          </label>
+          <label>
+            Counterparty
+            <input required value={counterparty} onChange={e => setCounterparty(e.target.value)} />
+          </label>
+          <label>
+            Contract value (USD)
+            <input required inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} />
+          </label>
+          <label>
+            Terms and conditions
+            <textarea required value={terms} onChange={e => setTerms(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !company}>
+            Save draft
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Contracts</h3>
         {ops.contracts.map(x => (

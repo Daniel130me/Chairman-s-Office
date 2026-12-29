@@ -1,6 +1,8 @@
 import RichText from './RichText.jsx';
 import React, { useEffect, useState } from 'react';
 import { api, usd, shortDate } from './api.js';
+import { revealOnMount } from './ui/reveal.js';
+import { quantity } from './ui/format.js';
 export default function AdvancedOperations({ state, onChange, notify, section = 'commercial' }) {
   const [data, setData] = useState(null),
     [error, setError] = useState(''),
@@ -107,12 +109,15 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
         <button onClick={load}>Retry operations records</button>
       </div>
     );
-  if (!data) return <div className="detail-section">Loading operations records…</div>;
+  if (!data) return <p className="empty-line loading">Loading…</p>;
   return (
     <div className="content-section">
       {section === 'inventory' && (
         <>
           <h3>Stocktaking and adjustments</h3>
+          {!items.some(i => i.status === 'active') && !data.counts.length && (
+            <p className="empty-line">No stock to count yet.</p>
+          )}
           {items
             .filter(i => i.status === 'active')
             .map(i => (
@@ -121,7 +126,7 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
                   {i.name} · {i.sku}
                 </b>
                 <p>
-                  Recorded {i.quantity} · Value {usd(i.stock_value)}
+                  Recorded {quantity(i.quantity)} · Value {usd(i.stock_value)}
                 </p>
                 <button
                   onClick={() =>
@@ -141,32 +146,34 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
               <div>
                 <b>{itemName(c.inventory_item_id)}</b>
                 <small>
-                  {c.expected_quantity} → {c.actual_quantity} · {c.reason}
+                  {quantity(c.expected_quantity)} → {quantity(c.actual_quantity)} · {c.reason}
                 </small>
               </div>
               <strong>{usd(c.adjustment_value)}</strong>
             </div>
           ))}
           <h3>Customer returns</h3>
+          {!data.sales.length && <p className="empty-line">No sales to take back yet.</p>}
           {data.sales.map(s => (
             <div key={s.id} className="detail-section">
               <b>
                 {itemName(s.inventory_item_id)} · {s.payload?.customer}
               </b>
               <p>
-                Sale {s.payload?.quantity} · {usd(s.amount)}
+                Sale {quantity(s.payload?.quantity)} · {usd(s.amount)}
               </p>
               <button onClick={() => open('customer', s.id)}>Record customer return</button>
             </div>
           ))}
           <h3>Supplier returns</h3>
+          {!data.lines.length && !data.returns.length && <p className="empty-line">No deliveries received yet.</p>}
           {data.lines.map(l => (
             <div key={l.id} className="detail-section">
               <b>
                 {l.item_name} · {l.vendor_name}
               </b>
               <p>
-                {l.po_number} · Received {l.received_quantity}
+                {l.po_number} · Received {quantity(l.received_quantity)}
               </p>
               <button onClick={() => open('supplier', l.id)}>Record supplier return or credit</button>
             </div>
@@ -178,7 +185,7 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
                   {itemName(r.inventory_item_id)} · {r.kind} return
                 </b>
                 <small>
-                  {r.quantity} ·{' '}
+                  {quantity(r.quantity)} ·{' '}
                   {r.kind === 'customer' && r.restockable === false ? 'Non-restockable · ' : ''}
                   {Number(r.credit_value) > 0 ? 'Credit ' + usd(r.credit_value) + ' · ' : ''}
                   {r.reason}
@@ -188,6 +195,7 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
             </div>
           ))}
           <h3>Supplier performance</h3>
+          {!data.suppliers.length && <p className="empty-line">No supplier history yet.</p>}
           {data.suppliers.map(s => (
             <div key={s.name} className="detail-section">
               <b>{s.name}</b>
@@ -225,6 +233,8 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
       {section === 'commercial' && (
         <>
           <h3>Contract enforcement</h3>
+          {!contracts.some(c => !c.disposed_at && ['draft', 'active', 'disputed', 'suspended'].includes(c.status)) &&
+            !data.obligations.length && <p className="empty-line">No live contracts.</p>}
           {contracts
             .filter(c => !c.disposed_at && ['draft', 'active', 'disputed', 'suspended'].includes(c.status))
             .map(c => (
@@ -281,6 +291,7 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
             </div>
           ))}
           <h3>Contract standstills</h3>
+          {!data.suspensions.length && <p className="empty-line">No standstills in place.</p>}
           {data.suspensions.map(s => (
             <div key={s.id} className="detail-section">
               <b>
@@ -299,6 +310,7 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
             </div>
           ))}
           <h3>Customer disputes and resolutions</h3>
+          {!data.disputes.length && <p className="empty-line">No disputes.</p>}
           {data.disputes.map(d => (
             <div key={d.id} className="detail-section">
               <b>
@@ -337,7 +349,7 @@ export default function AdvancedOperations({ state, onChange, notify, section = 
         </>
       )}
       {form && (
-        <form className="form-card" aria-busy={busy} onSubmit={submit}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={submit}>
           <h3>Record {form.type}</h3>
           {form.type === 'count' && (
             <>

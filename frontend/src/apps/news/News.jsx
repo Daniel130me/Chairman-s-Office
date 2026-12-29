@@ -31,7 +31,7 @@ export function News({ state, onBack, onRefresh, notify }) {
         title="News"
         back={onBack}
         action={
-          <button className="icon-circle" disabled={refreshing} onClick={refresh}>
+          <button className="icon-circle" disabled={refreshing} onClick={refresh} aria-label="Refresh news">
             <RefreshCw size={18} />
           </button>
         }

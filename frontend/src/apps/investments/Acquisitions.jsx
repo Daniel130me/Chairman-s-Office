@@ -4,6 +4,7 @@ import { api, usd } from '../../api.js';
 import CorporateFinance from '../../CorporateFinance.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 export function Acquisitions({ state, onBack, onChange, notify }) {
   const { ask } = useSheet();
   const [buyer, setBuyer] = useState(state.companies[0]?.id || ''),
@@ -51,7 +52,7 @@ export function Acquisitions({ state, onBack, onChange, notify }) {
     }
   }
   async function act(id, action) {
-    const reason = await askText(ask, { title: 'Reason for ' + action, label: 'Reason', type: 'textarea' });
+    const reason = await askText(ask, { title: 'Reason to ' + action, label: 'Reason', type: 'textarea' });
     if (!reason?.trim()) return;
     setBusy(true);
     try {
@@ -70,61 +71,6 @@ export function Acquisitions({ state, onBack, onChange, notify }) {
         title="Investments & Acquisitions"
         back={onBack}
       />
-      <CorporateFinance state={state} notify={notify} onChange={onChange} section="investments" />
-      <form className="form-card" aria-busy={busy} onSubmit={create}>
-        <h3>Propose acquisition or strategic stake</h3>
-        <label>
-          Buyer company
-          <select value={buyer} onChange={e => setBuyer(e.target.value)}>
-            {state.companies.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Target business
-          <input required value={target} onChange={e => setTarget(e.target.value)} />
-        </label>
-        <label>
-          Industry / sector
-          <input required value={sector} onChange={e => setSector(e.target.value)} />
-        </label>
-        <label>
-          Seller
-          <input required value={seller} onChange={e => setSeller(e.target.value)} />
-        </label>
-        <label>
-          Purchase price (USD)
-          <input required inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} />
-        </label>
-        <label>
-          Target valuation (USD)
-          <input
-            inputMode="decimal"
-            value={valuation}
-            onChange={e => setValuation(e.target.value)}
-            placeholder="Optional"
-          />
-        </label>
-        <label>
-          Ownership percentage
-          <input
-            required
-            inputMode="decimal"
-            value={ownership}
-            onChange={e => setOwnership(e.target.value)}
-          />
-        </label>
-        <label>
-          Strategic rationale
-          <textarea required value={description} onChange={e => setDescription(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !buyer}>
-          Draft proposal
-        </button>
-      </form>
       <div className="content-section">
         <h3>Acquisition pipeline</h3>
         {rows.map(x => (
@@ -172,6 +118,64 @@ export function Acquisitions({ state, onBack, onChange, notify }) {
           </div>
         ))}
       </div>
+      <Collapsible title="Propose an acquisition" description="Buy a business or take a stake">
+        <form className="form-card" aria-busy={busy} onSubmit={create}>
+          <h3>Propose acquisition or strategic stake</h3>
+          <label>
+            Buyer company
+            <select value={buyer} onChange={e => setBuyer(e.target.value)}>
+              {state.companies.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Target business
+            <input required value={target} onChange={e => setTarget(e.target.value)} />
+          </label>
+          <label>
+            Industry / sector
+            <input required value={sector} onChange={e => setSector(e.target.value)} />
+          </label>
+          <label>
+            Seller
+            <input required value={seller} onChange={e => setSeller(e.target.value)} />
+          </label>
+          <label>
+            Purchase price (USD)
+            <input required inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} />
+          </label>
+          <label>
+            Target valuation (USD)
+            <input
+              inputMode="decimal"
+              value={valuation}
+              onChange={e => setValuation(e.target.value)}
+              placeholder="Optional"
+            />
+          </label>
+          <label>
+            Ownership percentage
+            <input
+              required
+              inputMode="decimal"
+              value={ownership}
+              onChange={e => setOwnership(e.target.value)}
+            />
+          </label>
+          <label>
+            Strategic rationale
+            <textarea required value={description} onChange={e => setDescription(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !buyer}>
+            Draft proposal
+          </button>
+        </form>
+      </Collapsible>
+      {/* Accounting records for completed deals sit below the live pipeline. */}
+      <CorporateFinance state={state} notify={notify} onChange={onChange} section="investments" />
     </>
   );
 }

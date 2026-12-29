@@ -7,6 +7,16 @@ import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
 import { Primary } from '../../ui/Primary.jsx';
+import { scoreWord, STANDING_WORDS, LEVEL_WORDS } from '../../ui/format.js';
+
+/** What the contact card says about how a person stands with the Chairman (stored as 0-100). */
+const STANDING_ROWS = [
+  ['Trust', 'trust', STANDING_WORDS],
+  ['Respect', 'respect', STANDING_WORDS],
+  ['Loyalty', 'loyalty', STANDING_WORDS],
+  ['Reputation', 'reputation', STANDING_WORDS],
+  ['Ambition', 'ambition', LEVEL_WORDS],
+];
 export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
   const [edit, setEdit] = useState(false),
     [voice, setVoice] = useState(c.voice_id || ''),
@@ -14,7 +24,7 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
   if (!c) return <Empty title="Contact unavailable" />;
   return (
     <>
-      <AppHeader title="Contact" back={onBack} />
+      <AppHeader title="Contact" back={onBack} compact />
       <div className="contact-profile">
         <Avatar name={c.name} size={116} />
         <h2>{c.name}</h2>
@@ -42,44 +52,30 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
         </button>
       </div>
       <div className="detail-section">
-        <h3>Professional relationship with Chairman</h3>
+        <h3>Where you stand</h3>
         <div className="fact-row">
           <span>Relationship</span>
           <b>{c.relationship}</b>
         </div>
-        <div className="fact-row">
-          <span>Trust</span>
-          <b>{c.trust}/100</b>
-        </div>
-        <div className="fact-row">
-          <span>Respect</span>
-          <b>{c.respect}/100</b>
-        </div>
-        <div className="fact-row">
-          <span>Loyalty</span>
-          <b>{c.loyalty ?? 55}/100</b>
-        </div>
-        <div className="fact-row">
-          <span>Reputation</span>
-          <b>{c.reputation ?? 55}/100</b>
-        </div>
-        <div className="fact-row">
-          <span>Ambition</span>
-          <b>{c.ambition ?? 50}/100</b>
-        </div>
+        {STANDING_ROWS.map(([label, key, words]) => (
+          <div className="fact-row" key={key}>
+            <span>{label}</span>
+            <b>{scoreWord(c[key], words)}</b>
+          </div>
+        ))}
         <div className="fact-row">
           <span>Last contact</span>
           <b>{shortDate(c.last_contact_at) || 'Not yet'}</b>
         </div>
       </div>
       <div className="detail-section">
-        <h3>Personality and personal agenda</h3>
+        <h3>What drives them</h3>
         <RichText text={c.agenda} />
         <p className="subtle">{c.temperament}</p>
         {Array.isArray(c.expertise) && <p className="subtle">Expertise: {c.expertise.join(' · ')}</p>}
       </div>
       <div className="content-section">
-        <h3>Performance &amp; reputation</h3>
+        <h3>Performance</h3>
         <PerformanceCard p={(state?.characterPerformance || []).find(p => p.id === c.id)} />
       </div>
       {edit && (

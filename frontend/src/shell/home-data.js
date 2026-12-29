@@ -111,7 +111,8 @@ export function wealthSummary(world = {}) {
   const hasPersonal = world.personalNetWorth !== undefined && world.personalNetWorth !== null && Number.isFinite(personal);
   // Unknown only when there is neither a personal figure nor any company stake.
   const netWorth = hasPersonal || equity > 0 ? (hasPersonal ? personal : 0) + equity : null;
-  return { netWorth, companyCash };
+  // companyStakes: the Chairman's share of company valuations, shown beside personal wealth in Family Office.
+  return { netWorth, companyCash, companyStakes: equity };
 }
 
 /**

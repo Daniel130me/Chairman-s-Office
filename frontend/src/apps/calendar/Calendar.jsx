@@ -65,7 +65,12 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
         title="Calendar"
         back={onBack}
         action={
-          <button className="icon-circle" onClick={() => setForm(!form)}>
+          <button
+            className="icon-circle"
+            onClick={() => setForm(!form)}
+            aria-label={form ? 'Close new meeting' : 'Schedule a meeting'}
+            aria-expanded={form}
+          >
             <Plus />
           </button>
         }

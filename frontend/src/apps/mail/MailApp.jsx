@@ -5,6 +5,7 @@ import { api, shortTime } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
+import { revealOnMount } from '../../ui/reveal.js';
 export function MailApp({ state, onBack, onOpen, onChange, notify }) {
   const [folder, setFolder] = useState('inbox'),
     [compose, setCompose] = useState(false),
@@ -43,7 +44,12 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
         title="Mail"
         back={onBack}
         action={
-          <button className="icon-circle" onClick={() => setCompose(!compose)}>
+          <button
+            className="icon-circle"
+            onClick={() => setCompose(!compose)}
+            aria-label={compose ? 'Close new email' : 'Write an email'}
+            aria-expanded={compose}
+          >
             <Plus />
           </button>
         }
@@ -62,7 +68,7 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
         ))}
       </div>
       {compose && (
-        <form className="form-card" aria-busy={busy} onSubmit={send}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={send}>
           <h3>Compose email</h3>
           <label>
             To

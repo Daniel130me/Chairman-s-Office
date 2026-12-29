@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { previewText } from '../../rich-text.mjs';
-import { Phone, MessageCircle, ChevronRight, Mic } from 'lucide-react';
+import { Phone, PhoneMissed, MessageCircle, Mic } from 'lucide-react';
 import { shortDate, shortTime } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
+/** Call outcomes as a phone's call log words them. */
+const CALL_STATUS_LABELS = { missed: 'Missed', declined: 'Declined', completed: 'Answered', ended: 'Answered', active: 'On call now' };
+const callStatusLabel = status => CALL_STATUS_LABELS[status] || (status ? status[0].toUpperCase() + status.slice(1) : '');
+
 export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGroup }) {
   const [tab, setTab] = useState('recent');
   const colleagueCalls = (state.colleagueCalls || []).map(call => ({
@@ -26,7 +30,7 @@ export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGro
       <div className="segments">
         {['recent', 'voicemail', 'keypad'].map(x => (
           <button className={tab === x ? 'active' : ''} onClick={() => setTab(x)} key={x}>
-            {x === 'recent' ? 'Recents' : x === 'voicemail' ? 'Voicemail' : 'Keypad'}
+            {x === 'recent' ? 'Recents' : x === 'voicemail' ? 'Voicemail' : 'Contacts'}
           </button>
         ))}
       </div>
@@ -92,11 +96,12 @@ export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGro
                     </strong>
                     <small>
                       {isColleague ? 'Internal colleague call · ' : ''}
-                      {shortDate(x.started_at)} · {shortTime(x.started_at)} · {x.status}
+                      {['missed', 'declined'].includes(x.status) && <PhoneMissed size={14} aria-hidden="true" />}
+                      {shortDate(x.started_at)} · {shortTime(x.started_at)} · {callStatusLabel(x.status)}
                     </small>
                   </div>
                   {isColleague ? (
-                    <MessageCircle size={18} />
+                    <MessageCircle size={18} className="quiet-icon" />
                   ) : (
                     <span className="circle-action green">
                       <Phone size={19} />
@@ -121,14 +126,11 @@ export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGro
                 <strong>{c.name}</strong>
                 <small>{c.title}</small>
               </div>
-              <Phone size={17} />
+              <Phone size={17} className="quiet-icon" />
             </button>
           ))}
         </div>
       )}
-      <div className="app-bottom-link" onClick={() => state.contacts[0] && openContact(state.contacts[0])}>
-        Executive contacts <ChevronRight size={18} />
-      </div>
     </>
   );
 }

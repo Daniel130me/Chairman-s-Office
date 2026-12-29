@@ -42,7 +42,7 @@ export function AutonomySettings({ notify }) {
     <div className="settings-group">
       <h3>Autonomous living world</h3>
       <p className="settings-note">
-        Characters can continue working while your phone is closed. No default AI usage cap is imposed. Direct
+        Your people keep working while your phone is closed. No default AI usage cap is imposed. Direct
         interactions are separate.
       </p>
       <form className="form-card" onSubmit={save}>

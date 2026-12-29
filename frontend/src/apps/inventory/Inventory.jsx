@@ -5,6 +5,9 @@ import SupplierRfq from '../../SupplierRfq.jsx';
 import AdvancedOperations from '../../AdvancedOperations.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
+import { revealOnMount } from '../../ui/reveal.js';
+import { quantity } from '../../ui/format.js';
 export function Inventory({ state, onBack, onChange, notify }) {
   const { ask } = useSheet();
   const [company, setCompany] = useState(state.companies[0]?.id || ''),
@@ -49,7 +52,7 @@ export function Inventory({ state, onBack, onChange, notify }) {
     }
   }
   async function act(id, action) {
-    const reason = await askText(ask, { title: 'Reason for ' + action, label: 'Reason', type: 'textarea' });
+    const reason = await askText(ask, { title: 'Reason to ' + action, label: 'Reason', type: 'textarea' });
     if (!reason?.trim()) return;
     await request(
       '/purchase-orders/' + id + '/' + action,
@@ -134,7 +137,7 @@ export function Inventory({ state, onBack, onChange, notify }) {
         ))}
       </div>
       {operation && (
-        <form className="form-card" aria-busy={busy} onSubmit={submit}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={submit}>
           <h3>
             {operation.type === 'receive'
               ? 'Partial receipt'
@@ -217,63 +220,65 @@ export function Inventory({ state, onBack, onChange, notify }) {
           </button>
         </form>
       )}
-      <form className="form-card" aria-busy={busy} onSubmit={create}>
-        <h3>Create purchase order</h3>
-        <label>
-          Company
-          <select value={company} onChange={e => setCompany(e.target.value)}>
-            {state.companies.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Supplier
-          <input required value={vendor} onChange={e => setVendor(e.target.value)} />
-        </label>
-        <label>
-          Purpose
-          <input required value={description} onChange={e => setDescription(e.target.value)} />
-        </label>
-        {lines.map((l, i) => (
-          <div className="detail-section" key={i}>
-            <b>Line {i + 1}</b>
-            {[
-              ['sku', 'SKU'],
-              ['name', 'Item'],
-              ['quantity', 'Quantity'],
-              ['unitCost', 'Unit cost (USD)'],
-            ].map(([key, label]) => (
-              <label key={key}>
-                {label}
-                <input
-                  required
-                  value={l[key]}
-                  inputMode={key === 'quantity' || key === 'unitCost' ? 'decimal' : 'text'}
-                  onChange={e => editLine(i, key, e.target.value)}
-                />
-              </label>
-            ))}
-            {lines.length > 1 && (
-              <button type="button" onClick={() => setLines(old => old.filter((_, j) => i !== j))}>
-                Remove line
-              </button>
-            )}
-          </div>
-        ))}
-        <button
-          type="button"
-          disabled={lines.length >= 20}
-          onClick={() => setLines(old => [...old, { sku: '', name: '', quantity: '1', unitCost: '' }])}
-        >
-          Add order line
-        </button>
-        <button type="submit" className="primary-btn" disabled={busy || !company}>
-          Draft purchase order
-        </button>
-      </form>
+      <Collapsible title="Create a purchase order" description="Order stock from a supplier">
+        <form className="form-card" aria-busy={busy} onSubmit={create}>
+          <h3>Create purchase order</h3>
+          <label>
+            Company
+            <select value={company} onChange={e => setCompany(e.target.value)}>
+              {state.companies.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Supplier
+            <input required value={vendor} onChange={e => setVendor(e.target.value)} />
+          </label>
+          <label>
+            Purpose
+            <input required value={description} onChange={e => setDescription(e.target.value)} />
+          </label>
+          {lines.map((l, i) => (
+            <div className="detail-section" key={i}>
+              <b>Line {i + 1}</b>
+              {[
+                ['sku', 'SKU'],
+                ['name', 'Item'],
+                ['quantity', 'Quantity'],
+                ['unitCost', 'Unit cost (USD)'],
+              ].map(([key, label]) => (
+                <label key={key}>
+                  {label}
+                  <input
+                    required
+                    value={l[key]}
+                    inputMode={key === 'quantity' || key === 'unitCost' ? 'decimal' : 'text'}
+                    onChange={e => editLine(i, key, e.target.value)}
+                  />
+                </label>
+              ))}
+              {lines.length > 1 && (
+                <button type="button" onClick={() => setLines(old => old.filter((_, j) => i !== j))}>
+                  Remove line
+                </button>
+              )}
+            </div>
+          ))}
+          <button
+            type="button"
+            disabled={lines.length >= 20}
+            onClick={() => setLines(old => [...old, { sku: '', name: '', quantity: '1', unitCost: '' }])}
+          >
+            Add order line
+          </button>
+          <button type="submit" className="primary-btn" disabled={busy || !company}>
+            Draft purchase order
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Purchase orders</h3>
         {orders.map(o => (
@@ -306,7 +311,7 @@ export function Inventory({ state, onBack, onChange, notify }) {
               .map(l => (
                 <div key={l.id}>
                   <p>
-                    {l.item_name}: {l.received_quantity || 0} of {l.quantity} received · {usd(l.unit_cost)}{' '}
+                    {l.item_name}: {quantity(l.received_quantity || 0)} of {quantity(l.quantity)} received · {usd(l.unit_cost)}{' '}
                     each
                   </p>
                   {o.status === 'approved' && Number(l.received_quantity) < Number(l.quantity) && (

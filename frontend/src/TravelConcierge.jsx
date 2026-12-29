@@ -1,6 +1,7 @@
 import RichText from './RichText.jsx';
 import React, { useEffect, useState } from 'react';
 import { api, shortDate, usd } from './api.js';
+import { revealOnMount } from './ui/reveal.js';
 export default function TravelConcierge({ state, notify, onChange }) {
   const [data, setData] = useState(null),
     [error, setError] = useState(''),
@@ -211,7 +212,7 @@ export default function TravelConcierge({ state, notify, onChange }) {
         </div>
       ))}
       {form && (
-        <form className="form-card" aria-busy={busy} onSubmit={submit}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={submit}>
           <h3>
             {form.type === 'report'
               ? 'Record a travel disruption'

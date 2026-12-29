@@ -23,7 +23,11 @@ export function Matter({ t, state, onBack, onChange, notify }) {
   }
   return (
     <>
-      <AppHeader title="Strategic matter" back={onBack} subtitle={t.priority.toUpperCase() + ' PRIORITY'} />
+      <AppHeader
+        title="Strategic matter"
+        back={onBack}
+        subtitle={t.priority ? t.priority[0].toUpperCase() + t.priority.slice(1) + ' priority' : undefined}
+      />
       <div className="matter-detail">
         <span className="matter-pill">{t.category}</span>
         <h2>{t.title}</h2>

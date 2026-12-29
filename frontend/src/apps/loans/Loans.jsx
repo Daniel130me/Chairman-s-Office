@@ -3,6 +3,7 @@ import { api, usd } from '../../api.js';
 import CorporateFinance from '../../CorporateFinance.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 function LoanSchedule({ loan, installments }) {
   const [expanded, setExpanded] = useState(false);
   if (loan.status !== 'disbursed') return null;
@@ -104,7 +105,7 @@ export function Loans({ state, onBack, onChange, notify }) {
     }
   }
   async function act(id, action) {
-    const reason = await askText(ask, { title: 'Reason for ' + action, label: 'Reason', type: 'textarea' });
+    const reason = await askText(ask, { title: 'Reason to ' + action, label: 'Reason', type: 'textarea' });
     if (!reason?.trim()) return;
     setBusy(true);
     try {
@@ -161,47 +162,49 @@ export function Loans({ state, onBack, onChange, notify }) {
     <>
       <AppHeader title="Company Financing" back={onBack} />
       <CorporateFinance state={state} notify={notify} onChange={onChange} section="loans" />
-      <form className="form-card" aria-busy={busy} onSubmit={create}>
-        <h3>Propose company loan</h3>
-        <label>
-          Company
-          <select value={company} onChange={e => setCompany(e.target.value)}>
-            {state.companies.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Lender
-          <input required value={lender} onChange={e => setLender(e.target.value)} />
-        </label>
-        <label>
-          Purpose
-          <input required value={purpose} onChange={e => setPurpose(e.target.value)} />
-        </label>
-        <label>
-          Principal (USD)
-          <input
-            required
-            inputMode="decimal"
-            value={principal}
-            onChange={e => setPrincipal(e.target.value)}
-          />
-        </label>
-        <label>
-          Annual interest rate (%)
-          <input required inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} />
-        </label>
-        <label>
-          Term (months)
-          <input required inputMode="numeric" value={term} onChange={e => setTerm(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy || !company}>
-          Create loan proposal
-        </button>
-      </form>
+      <Collapsible title="Propose a company loan" description="Borrow for a group company">
+        <form className="form-card" aria-busy={busy} onSubmit={create}>
+          <h3>Propose company loan</h3>
+          <label>
+            Company
+            <select value={company} onChange={e => setCompany(e.target.value)}>
+              {state.companies.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Lender
+            <input required value={lender} onChange={e => setLender(e.target.value)} />
+          </label>
+          <label>
+            Purpose
+            <input required value={purpose} onChange={e => setPurpose(e.target.value)} />
+          </label>
+          <label>
+            Principal (USD)
+            <input
+              required
+              inputMode="decimal"
+              value={principal}
+              onChange={e => setPrincipal(e.target.value)}
+            />
+          </label>
+          <label>
+            Annual interest rate (%)
+            <input required inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} />
+          </label>
+          <label>
+            Term (months)
+            <input required inputMode="numeric" value={term} onChange={e => setTerm(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !company}>
+            Create loan proposal
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Company loans</h3>
         {rows.map(l => (

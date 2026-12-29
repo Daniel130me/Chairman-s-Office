@@ -167,7 +167,7 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
   return (
     <div className="chat-app">
       <div className="conversation-head">
-        <button className="icon-circle" onClick={onBack}>
+        <button className="icon-circle" onClick={onBack} aria-label="Back">
           <ChevronLeft />
         </button>
         <Avatar name={contact.name} size={38} />
@@ -175,7 +175,7 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
           <b>{contact.name}</b>
           <small>{contact.title}</small>
         </div>
-        <button className="icon-circle" onClick={() => onCall(contact)}>
+        <button className="icon-circle" onClick={() => onCall(contact)} aria-label={'Call ' + contact.name}>
           <Phone />
         </button>
       </div>

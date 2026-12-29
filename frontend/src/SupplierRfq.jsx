@@ -1,6 +1,7 @@
 import RichText from './RichText.jsx';
 import React, { useEffect, useState } from 'react';
 import { api, usd } from './api.js';
+import { revealOnMount } from './ui/reveal.js';
 export default function SupplierRfq({ state, onChange, notify }) {
   const [data, setData] = useState(null),
     [form, setForm] = useState(null),
@@ -166,7 +167,7 @@ export default function SupplierRfq({ state, onChange, notify }) {
         </div>
       ))}
       {form && (
-        <form className="form-card" aria-busy={busy} onSubmit={submit}>
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={submit}>
           <h3>
             {form.type === 'create'
               ? 'Invite suppliers'

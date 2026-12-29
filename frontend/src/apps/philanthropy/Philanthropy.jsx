@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, usd, shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
+import { Collapsible } from '../../ui/Collapsible.jsx';
 export function Philanthropy({ state, onBack, onChange, notify }) {
   const { ask } = useSheet();
   const [source, setSource] = useState('personal'),
@@ -12,6 +13,11 @@ export function Philanthropy({ state, onBack, onChange, notify }) {
     [purpose, setPurpose] = useState(''),
     [amount, setAmount] = useState(''),
     [busy, setBusy] = useState(false);
+  // The account list can change while the app is open; fall back to the first account so the
+  // select never shows one account while an empty id is sent.
+  const accountId = (state.personalAccounts || []).some(a => a.id === account)
+    ? account
+    : state.personalAccounts?.[0]?.id || '';
   const grants = state.grants || [];
   async function create(e) {
     e.preventDefault();
@@ -22,7 +28,7 @@ export function Philanthropy({ state, onBack, onChange, notify }) {
         method: 'POST',
         body: {
           fundingSource: source,
-          personalAccountId: account,
+          personalAccountId: accountId,
           companyId: company,
           recipient,
           program,
@@ -44,7 +50,7 @@ export function Philanthropy({ state, onBack, onChange, notify }) {
     }
   }
   async function act(id, action) {
-    const reason = await askText(ask, { title: 'Reason for ' + action, label: 'Reason', type: 'textarea' });
+    const reason = await askText(ask, { title: 'Reason to ' + action, label: 'Reason', type: 'textarea' });
     if (!reason?.trim()) return;
     setBusy(true);
     try {
@@ -95,58 +101,63 @@ export function Philanthropy({ state, onBack, onChange, notify }) {
   return (
     <>
       <AppHeader title="Philanthropy" back={onBack} />
-      <form className="form-card" aria-busy={busy} onSubmit={create}>
-        <h3>Propose a charitable grant</h3>
-        <label>
-          Funding source
-          <select value={source} onChange={e => setSource(e.target.value)}>
-            <option value="personal">Personal wealth</option>
-            <option value="company">Company funds</option>
-          </select>
-        </label>
-        {source === 'personal' ? (
+      <Collapsible title="Propose a grant" description="Give to a cause from you or a company">
+        <form className="form-card" aria-busy={busy} onSubmit={create}>
+          <h3>Propose a charitable grant</h3>
           <label>
-            Personal account
-            <select value={account} onChange={e => setAccount(e.target.value)}>
-              {(state.personalAccounts || []).map(a => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
+            Funding source
+            <select value={source} onChange={e => setSource(e.target.value)}>
+              <option value="personal">Personal wealth</option>
+              <option value="company">Company funds</option>
             </select>
           </label>
-        ) : (
+          {source === 'personal' && !accountId && (
+            <p className="form-help">Add a personal account in Family Office before giving from personal wealth.</p>
+          )}
+          {source === 'personal' ? (
+            <label>
+              Personal account
+              <select required value={accountId} onChange={e => setAccount(e.target.value)}>
+                {(state.personalAccounts || []).map(a => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label>
+              Company
+              <select value={company} onChange={e => setCompany(e.target.value)}>
+                {state.companies.map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
-            Company
-            <select value={company} onChange={e => setCompany(e.target.value)}>
-              {state.companies.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            Recipient organization
+            <input required value={recipient} onChange={e => setRecipient(e.target.value)} />
           </label>
-        )}
-        <label>
-          Recipient organization
-          <input required value={recipient} onChange={e => setRecipient(e.target.value)} />
-        </label>
-        <label>
-          Foundation / program
-          <input required value={program} onChange={e => setProgram(e.target.value)} />
-        </label>
-        <label>
-          Purpose
-          <input required value={purpose} onChange={e => setPurpose(e.target.value)} />
-        </label>
-        <label>
-          Grant amount (USD)
-          <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
-        </label>
-        <button type="submit" className="primary-btn" disabled={busy}>
-          Create grant proposal
-        </button>
-      </form>
+          <label>
+            Foundation / program
+            <input required value={program} onChange={e => setProgram(e.target.value)} />
+          </label>
+          <label>
+            Purpose
+            <input required value={purpose} onChange={e => setPurpose(e.target.value)} />
+          </label>
+          <label>
+            Grant amount (USD)
+            <input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || (source === 'personal' && !accountId)}>
+            Create grant proposal
+          </button>
+        </form>
+      </Collapsible>
       <div className="content-section">
         <h3>Grant register</h3>
         {grants.map(g => (
