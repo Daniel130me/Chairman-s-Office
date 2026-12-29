@@ -8,7 +8,7 @@ test('decision prompts carry substance, not bookkeeping, and stay small', () => 
   const external = {asOf: 'now', region: 'Lagos', rules: 'r', signals: Array.from({length: 13}, (_, i) => ({label: 'S' + i, value: 1, unit: '%', type: 't', source: 's', sourceUrl: 'https://example.com/' + 'x'.repeat(200), observedAt: 'a', fetchedAt: 'b', ageHours: 1, freshness: 'fresh'})), news: [{headline: 'H', publisher: 'P', publishedAt: 'a', retrievedAt: 'b', ageHours: 2, freshness: 'fresh', url: 'https://example.com/long'}]};
   const compact = compactDecisionContext({memories: Array(18).fill(memory), relationships: Array(12).fill(relationship)}, external);
   assert.equal(compact.memories.length, 10);
-  assert.deepEqual(Object.keys(compact.memories[0]), ['content', 'epistemic_status', 'confidence', 'source_character_name', 'access_scope']);
+  assert.deepEqual(Object.keys(compact.memories[0]), ['content', 'occurred_at', 'epistemic_status', 'confidence', 'source_character_name', 'access_scope']);
   assert.equal(compact.relationships.length, 6);
   assert.equal(compact.external.signals.length, 6);
   assert.doesNotMatch(JSON.stringify(compact), /https:|fetchedAt|retrievedAt|sourceUrl/);

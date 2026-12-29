@@ -24,3 +24,10 @@ test('every prompt that lets a character write is told the present moment', () =
     assert.match(readFileSync(file, 'utf8'), /presentMoment|worldPresentMoment/, file);
   assert.match(PRESENT_MOMENT_RULE, /tomorrow/);
 });
+
+test('memories keep the moment they happened, so an old "today" can be read correctly', async () => {
+  const {compactCharacterContext} = await import('../lib/prompt-compaction.mjs');
+  const c = compactCharacterContext({memories: [{content: 'Interview at 15:00 today', occurred_at: '2026-12-29T04:09:00Z', importance: 3}]}, {});
+  assert.equal(c.memories[0].occurred_at, '2026-12-29T04:09:00Z');
+  assert.match(PRESENT_MOMENT_RULE, /memories/);
+});
