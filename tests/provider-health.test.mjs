@@ -35,7 +35,7 @@ test('the daily limit counts answered calls, not failed attempts', () => {
   assert.equal((budget.match(/coalesce\(sum\(successes\),0\)::int n FROM autonomous_ai_usage/g) || []).length, 2);
   assert.doesNotMatch(budget, /sum\(attempts\)/);
   const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
-  assert.match(ai, /const usable=usableProviders\(await effectiveOrder\(\)\);/);
+  assert.match(ai, /const usable=usableProviders\(configured,Date\.now\(\),\{lastResort:!background\}\);/);
 });
 
 test('background work leaves the fast free provider for live replies', async () => {
@@ -46,7 +46,7 @@ test('background work leaves the fast free provider for live replies', async () 
 
 test('text replies try the patient free gateway first; calls keep the fast order', async () => {
   const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
-  assert.match(ai, /const order=patient\?patientOrder\(usable\):orderForScope\(usable,aiInBackground\(\)\);/);
+  assert.match(ai, /const order=patient\?patientOrder\(usable\):orderForScope\(usable,background\);/);
   assert.match(ai, /providerTimeoutMs\(name,patient\)/);
   const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
   assert.match(world, /\{fallback:null,patient:true\}/);
