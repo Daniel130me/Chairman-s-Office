@@ -104,6 +104,10 @@ const evidence=(value,limit)=>{const text=JSON.stringify(value??null);return lim
 const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:4500};
 
 // Lean text-reply briefing sizes (see lib/briefing-relevance.mjs).
+// Booked meetings with guest names; ten guests fit comfortably.
+const MEETINGS_PROMPT_CHARS=1200;
+// How many of the largest sections the size log names.
+const BRIEFING_LOG_SECTIONS=6;
 const LEAN_NEWS_LIMIT=4,LEAN_GOAL_LIMIT=2,LEAN_HISTORY_CHARS=2000,LEAN_PSYCHOLOGY_CHARS=900;
 async function characterPrompt(user,contact,history,world,{voice=false,focus=null}={}){
   // A text reply (focus = the Chairman's message) gets a lean briefing: the core
@@ -134,13 +138,18 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
       ?sql('SELECT title,kind,left(body,2000) AS report,created_at FROM documents WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 2',[user.id,contact.id])
       :sql('SELECT title,created_at FROM documents WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 3',[user.id,contact.id]),
     // Boardroom meetings this person is invited to: booked, so they can talk about them.
-    sql("SELECT title,start_at FROM meetings WHERE user_id=$1 AND attendees ? $2::text AND status<>'concluded' AND start_at>now()-interval '2 hours' ORDER BY start_at LIMIT 5",[user.id,contact.id])
+    // With the guests' names, so "who is coming?" has a real answer.
+    sql(`SELECT m.title,m.start_at,
+           (SELECT array_agg(c.name ORDER BY c.name) FROM contacts c
+             WHERE c.user_id=m.user_id AND m.attendees ? c.id::text) AS guests
+         FROM meetings m WHERE m.user_id=$1 AND m.attendees ? $2::text AND m.status<>'concluded'
+           AND m.start_at>now()-interval '2 hours' ORDER BY m.start_at LIMIT 5`,[user.id,contact.id])
   ]);
   const intelligence=await characterContext(user.id,contact.id,externalContext||{});
   const memories=lean?relevantMemories(intelligence.memories,focus):intelligence.memories;
   const goals=lean?(intelligence.goals||[]).slice(0,LEAN_GOAL_LIMIT):intelligence.goals;
   const historyText=history.map(m=>m.direction+': '+m.body).join(' | ').slice(lean?-LEAN_HISTORY_CHARS:-3500);
-  const briefing=[
+  const sections=[
     'You are '+contact.name+', '+contact.title+' at '+contact.company+'. To you this is simply your working life; never describe it as a world, game, app or simulation.',
     'The Chairman is '+user.name+', leading '+world.name+' in '+world.region+'.',
     voice?grounding:'',
@@ -158,7 +167,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     externalContext?'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter fictional ledgers without a recorded action.':'',
     handoffs,
     standingOrdersText(intelligence.standingOrders),
-    upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (booked, authoritative; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>({title:m.title,when:localWhen(m.start_at,world.timezone)})),600)+'.':'',
+    upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (booked, authoritative; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>({title:m.title,when:localWhen(m.start_at,world.timezone),guests:m.guests||[]})),MEETINGS_PROMPT_CHARS)+'.':'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
     // Without the present moment, relative words written earlier ("tomorrow") are repeated
     // as if still true. Every briefing states it, in the world's own timezone.
@@ -168,9 +177,14 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     'Conversation history is evidence of what was said, not proof that an action happened. Never claim a calendar invitation, meeting, call, message, task or other action was created, sent, scheduled or completed unless a successful tool result or authoritative record confirms it. If no action result is available, say it is unconfirmed. A declined colleague call does not confirm a meeting. Distinguish the Chairman’s proposed time from the other participant’s acceptance. Never say you are drafting, preparing, reviewing, or will send something shortly unless a durable action has actually been queued. If you can provide the requested information now, provide it now. Otherwise state the specific missing information or action and do not imply background work. Do not repeat vague promises or invent future work; answer the latest question directly. Interpret brief acknowledgments using the immediately preceding exchange; if no decision is needed, acknowledge briefly rather than inventing an agenda. Speak in first person as your own character and address the Chairman, never yourself.',
     'Speak distinctly and credibly like a senior professional with your own personality. You may disagree, ask questions, negotiate or hold back information when consistent with your character. Maintain continuity, specificity and consequences. Usually 1–3 sentences; one line is fine for a simple acknowledgement.',
     HUMAN_VOICE_RULES
-  ].filter(Boolean).join(' ');
-  // Size only, never content: lets briefing changes be measured on real traffic.
-  if(lean)console.info('[Briefing] lean text reply',briefing.length,'chars',Object.entries(needs).filter(([,v])=>v).map(([k])=>k).join(',')||'core');
+  ];
+  const briefing=sections.filter(Boolean).join(' ');
+  // Sizes only, never content: the total, the sections a lean reply pulled in, and the
+  // largest sections by their position in the list above, so trimming can be measured.
+  if(lean){
+    const largest=sections.map((t,i)=>[i,t?t.length:0]).sort((a,b)=>b[1]-a[1]).slice(0,BRIEFING_LOG_SECTIONS).map(([i,n])=>'#'+i+'='+n).join(' ');
+    console.info('[Briefing] lean text reply',briefing.length,'chars',Object.entries(needs).filter(([,v])=>v).map(([k])=>k).join(',')||'core','largest',largest);
+  }
   return briefing;
 }
 

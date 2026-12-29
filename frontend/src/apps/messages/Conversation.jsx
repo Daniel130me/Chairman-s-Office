@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import RichText from '../../RichText.jsx';
 import { Phone, ChevronLeft, Send, Mic, MicOff, CheckCheck, Trash2 } from 'lucide-react';
 import { api, shortTime } from '../../api.js';
@@ -18,9 +18,15 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
     timer = useRef(null),
     disposed = useRef(false),
     starting = useRef(false);
-  const messages = state.messages
-    .filter(m => m.contact_id === contact.id && m.channel !== 'email')
-    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  // Recomputed only when the messages or the contact change, not on every keystroke,
+  // so the memoised history below is not redrawn while the Chairman types.
+  const messages = useMemo(
+    () =>
+      state.messages
+        .filter(m => m.contact_id === contact.id && m.channel !== 'email')
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
+    [state.messages, contact.id]
+  );
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, busy]);
@@ -177,33 +183,7 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
         <div className="chat-date">
           {sourceCallId ? 'No answer — leave a text or voicemail' : 'Private executive conversation'}
         </div>
-        {messages.map(m => (
-          <div
-            key={m.id}
-            id={'message-' + m.id}
-            className={'bubble ' + (m.direction === 'outgoing' ? 'out' : 'in')}
-          >
-            <RichText text={m.body} />
-            {m.audio_available && (
-              <audio
-                className="voice-playback"
-                controls
-                preload="none"
-                src={'/api/voice-notes/' + m.id + '/audio'}
-              />
-            )}
-            <small>
-              {m.channel === 'voicemail'
-                ? 'Voicemail · '
-                : m.channel === 'voice-note'
-                  ? 'Voice note · '
-                  : m.channel === 'missed-call'
-                    ? 'Missed call · '
-                    : ''}
-              {shortTime(m.created_at)} {m.direction === 'outgoing' && <CheckCheck size={12} />}
-            </small>
-          </div>
-        ))}
+        <MessageList messages={messages} />
         {busy && (
           <div className="typing">
             <i />
@@ -250,3 +230,41 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
     </div>
   );
 }
+
+/**
+ * The conversation history. Memoised so typing in the message box (which changes
+ * the parent's state on every key) does not redraw a long history each keystroke.
+ */
+const MessageList = memo(function MessageList({ messages }) {
+  return (
+    <>
+      {messages.map(m => (
+        <div
+          key={m.id}
+          id={'message-' + m.id}
+          className={'bubble ' + (m.direction === 'outgoing' ? 'out' : 'in')}
+        >
+          <RichText text={m.body} />
+          {m.audio_available && (
+            <audio
+              className="voice-playback"
+              controls
+              preload="none"
+              src={'/api/voice-notes/' + m.id + '/audio'}
+            />
+          )}
+          <small>
+            {m.channel === 'voicemail'
+              ? 'Voicemail · '
+              : m.channel === 'voice-note'
+                ? 'Voice note · '
+                : m.channel === 'missed-call'
+                  ? 'Missed call · '
+                  : ''}
+            {shortTime(m.created_at)} {m.direction === 'outgoing' && <CheckCheck size={12} />}
+          </small>
+        </div>
+      ))}
+    </>
+  );
+});
