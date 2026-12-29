@@ -38,3 +38,15 @@ test('a missing title is taken from the reason, but real gaps still fail', () =>
   assert.equal(decide({choice: 'act', actionType: 'expense', title: 'Buy', reason: 'Need it.', payload: {companyId: 'Unknown Co', amount: '100', description: 'x'}}), null);
   assert.equal(decide({choice: 'delegate', actionType: 'communicate', title: 't', reason: 'r', payload: {recipientId: ids.daniel, body: 'b'}}), null);
 });
+
+test('a refused decision says which rule refused it', async () => {
+  const {parseAgencyDecision} = await import('../lib/character-agency-rules.mjs');
+  const why = [];
+  assert.equal(parseAgencyDecision({choice: 'act', actionType: 'none', reason: 'r', title: 't', payload: {}}, {evidenceIds: []}, why), null);
+  assert.deepEqual(why, ['act-without-action']);
+  const shape = [];
+  assert.equal(parseAgencyDecision(null, {}, shape), null);
+  assert.deepEqual(shape, ['shape']);
+  // Without the array it behaves exactly as before.
+  assert.equal(parseAgencyDecision(null, {}), null);
+});

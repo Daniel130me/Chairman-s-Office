@@ -36,7 +36,7 @@ test('executive backoff and security processing remain durable and tenant scoped
  assert.match(executive,/interval '40 minutes'/);
  assert.match(executive,/decision->>'errorCode'='AI_EXECUTIVE_UNAVAILABLE'/);
  assert.match(executive,/enqueueAgencyDecision\(q,/);
- assert.match(agency,/validate:raw=>parseAgencyDecision/);
+ assert.match(agency,/validate:raw=>\{[\s\S]{0,80}parseAgencyDecision/);
  assert.match(agency,/FOR UPDATE SKIP LOCKED/);
  assert.match(agency,/attempts>=5/);
  assert.match(agency,/WHERE id=\$1 AND user_id=\$2 AND status='processing' AND attempts=\$4/);
