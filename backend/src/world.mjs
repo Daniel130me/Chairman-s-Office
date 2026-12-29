@@ -32,7 +32,7 @@ import {grantImpactSnapshot,grantsSnapshot} from '../../lib/philanthropy.mjs';
 import {realWorldNewsSnapshot} from '../../lib/real-world-news.mjs';
 import {realWorldSignalSnapshot} from '../../lib/real-world-signals.mjs';
 import {realWorldDecisionContext} from '../../lib/real-world-context.mjs';
-import {terminalRound,selectParticipants,appendMeetingResponse,finishMeetingRound,claimMeetingWorker,renewMeetingWorker} from '../../lib/meeting-session.mjs';
+import {terminalRound,selectParticipants,addressedFirst,appendMeetingResponse,finishMeetingRound,claimMeetingWorker,renewMeetingWorker} from '../../lib/meeting-session.mjs';
 import {buildMeetingPrompt,parseMeetingReply} from '../../lib/meeting-rules.mjs';
 import {characterContext,characterIntelligenceSnapshot,queueCharacterMemory,enqueueCharacterMemory} from '../../lib/character-intelligence.mjs';
 import {INFLUENCE_RULES} from '../../lib/character-psychology-rules.mjs';
@@ -419,8 +419,10 @@ export async function runMeetingRound(roundId,userId){
   const user=await one('SELECT id,name FROM users WHERE id=$1',[userId]);
   if(!m||!w||!user)throw Error('Meeting context unavailable');
   const allContacts=await sql('SELECT * FROM contacts WHERE user_id=$1 AND id=ANY($2::uuid[]) ORDER BY array_position($2::uuid[],id)',[userId,m.attendees]);
-  const contacts=selectParticipants(allContacts,round.requested_contact_id);
-  if(round.debate_depth%2===1)contacts.reverse();
+  const chairmanTurn=await one('SELECT message FROM meeting_turns WHERE id=$1 AND user_id=$2',[round.chairman_turn_id,userId]);
+  // Whoever the Chairman calls on speaks first; follow-up debates alternate direction.
+  let contacts=addressedFirst(selectParticipants(allContacts,round.requested_contact_id),chairmanTurn?.message);
+  if(round.debate_depth%2===1)contacts=[...contacts].reverse();
   const prior=round.source_round_id?await sql('SELECT speaker,message FROM meeting_turns WHERE meeting_id=$1 AND user_id=$2 AND created_at<=$3 AND round_id IS DISTINCT FROM $4 ORDER BY created_at DESC,id DESC LIMIT 24',[m.id,userId,round.created_at,round.id]):await sql('SELECT speaker,message FROM meeting_turns WHERE meeting_id=$1 AND user_id=$2 AND created_at<=(SELECT created_at FROM meeting_turns WHERE id=$3 AND user_id=$2) ORDER BY created_at DESC,id DESC LIMIT 24',[m.id,userId,round.chairman_turn_id]);
   const history=prior.reverse();
   const existing=await sql('SELECT contact_id,speaker,message FROM meeting_turns WHERE round_id=$1 AND user_id=$2 AND contact_id IS NOT NULL ORDER BY created_at,id',[roundId,userId]);

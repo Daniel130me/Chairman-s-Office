@@ -64,3 +64,15 @@ test('a meeting already under way gets no reminder and no call-in', () => {
   assert.equal(dueMeetingNotice(meeting({has_turns: true}), start - min(5)), null);
   assert.equal(dueMeetingNotice(meeting({has_turns: true}), start + min(2)), null);
 });
+
+test('whoever the Chairman calls on speaks first, in the order he names them', async () => {
+  const {addressedFirst} = await import('../lib/meeting-session.mjs');
+  const people = ['Amara Okafor', 'Daniel Mercer', 'Nadia Mensah', 'Grace Okafor'].map(name => ({name}));
+  const order = remark => addressedFirst(people, remark).map(p => p.name.split(' ')[0]);
+  assert.deepEqual(order('Daniel, start us off with the numbers.'), ['Daniel', 'Amara', 'Nadia', 'Grace']);
+  assert.deepEqual(order('Nadia first, then Daniel.'), ['Nadia', 'Daniel', 'Amara', 'Grace']);
+  assert.deepEqual(order('Morning all.'), ['Amara', 'Daniel', 'Nadia', 'Grace']);
+  // Whole words only: "Danielle" is not Daniel.
+  assert.deepEqual(order('Danielle sends regards.'), ['Amara', 'Daniel', 'Nadia', 'Grace']);
+  assert.deepEqual(addressedFirst(people, null), people);
+});
