@@ -176,11 +176,15 @@ export function patientOrder(order){
   return [...order.filter(n=>SLOW_PROVIDERS.has(n)),...order.filter(n=>!SLOW_PROVIDERS.has(n))];
 }
 export async function ask(system,prompt,{fallback='',json=false,validate,patient=false}={}){
-  const usable=usableProviders(await effectiveOrder());
-  const order=patient?patientOrder(usable):orderForScope(usable,aiInBackground());
   const saved=await savedProviderKeys(aiUserId());
+  const background=aiInBackground();
+  // Only providers with a key count: an unconfigured provider never fails, so it would
+  // otherwise look "ready" while every real provider rests, and nothing would be tried.
+  const configured=(await effectiveOrder()).filter(name=>config(name,saved).key?.trim());
+  const usable=usableProviders(configured,Date.now(),{lastResort:!background});
+  const order=patient?patientOrder(usable):orderForScope(usable,background);
   // Size only, never content: lets background prompt trimming be measured on real traffic.
-  if(aiInBackground())console.info('[Prompt] background',aiStage()||'direct',system.length+prompt.length,'chars');
+  if(background)console.info('[Prompt] background',aiStage()||'direct',system.length+prompt.length,'chars');
   let attempted=0;
   for(const name of order){
     const c=config(name,saved);

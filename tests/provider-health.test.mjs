@@ -115,3 +115,21 @@ test('a provider that keeps failing is rested longer each time, and one success 
   assert.deepEqual(usableProviders(['gemini', 'groq'], t + 1), ['gemini', 'groq']);
   resetProviderHealth();
 });
+
+test('someone waiting on a reply still gets resting providers tried, last', async () => {
+  const {markProviderFailure, usableProviders, resetProviderHealth} = await import('../lib/provider-health.mjs');
+  resetProviderHealth();
+  const t = 5_000_000;
+  markProviderFailure('groq', 402, '', t);
+  // Background work skips the resting provider...
+  assert.deepEqual(usableProviders(['groq', 'freeai'], t + 1), ['freeai']);
+  // ...a live reply tries it after the ready ones.
+  assert.deepEqual(usableProviders(['groq', 'freeai'], t + 1, {lastResort: true}), ['freeai', 'groq']);
+  resetProviderHealth();
+});
+
+test('only providers with a key are offered, so an unconfigured one cannot hide the rest', () => {
+  const ai = readFileSync('backend/src/ai.mjs', 'utf8');
+  assert.match(ai, /const configured=\(await effectiveOrder\(\)\)\.filter\(name=>config\(name,saved\)\.key\?\.trim\(\)\);/);
+  assert.match(ai, /usableProviders\(configured,Date\.now\(\),\{lastResort:!background\}\)/);
+});
