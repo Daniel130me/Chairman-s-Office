@@ -130,7 +130,9 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     financeRole&&needs.figures?economySnapshot(user.id):null,
     needs.tasks?sql("SELECT title,detail,status,outcome FROM business_tasks WHERE user_id=$1 AND assignee_id=$2 ORDER BY created_at DESC LIMIT 10",[user.id,contact.id]):[],
     needs.news?realWorldDecisionContext(user.id,lean?LEAN_NEWS_LIMIT:10):null,
-    groundingContext({userId:user.id,worldId:world.id,contact}),
+    // A text reply names outsiders only when the conversation does (lib/desk-context.mjs).
+    groundingContext({userId:user.id,worldId:world.id,contact,timezone:world.timezone,lean,
+      focusText:lean?[focus,...history.slice(-4).map(m=>m.body)].join(' '):''}),
     // Work the Chairman handed to, through or about this person: shared, not private.
     handoffContext(user.id,contact.id),
     // Reports this person filed: they wrote them, so they can discuss them.
