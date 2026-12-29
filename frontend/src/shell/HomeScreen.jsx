@@ -27,7 +27,7 @@ export function HomeScreen({time,dateLabel,weather,wealth,nextItem,meetingReques
         <span className={styles.widgetNote}>Companies hold {usd(wealth.companyCash)}</span>
       </button>
       <button type="button" className={styles.widget} onClick={nextItem?onOpenNext:()=>onOpenApp('calendar')}>
-        <span className={styles.widgetLabel}>{nextItem?'Next · '+agendaTimeLabel(nextItem.startsAt):'Calendar'}</span>
+        <span className={styles.widgetLabel}>{nextItem?(nextItem.live?'Now · Boardroom':'Next · '+agendaTimeLabel(nextItem.startsAt)):'Calendar'}</span>
         <span className={styles.widgetTitle}>{nextItem?nextItem.title:meetingRequests>0?meetingRequests+(meetingRequests===1?' meeting request':' meeting requests'):'Nothing scheduled'}</span>
       </button>
     </div>

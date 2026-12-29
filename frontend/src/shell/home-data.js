@@ -62,13 +62,25 @@ export function waitingMeetingRequests(world = {}) {
   return list(world.meetingProposals).filter(p => ['awaiting-chairman', 'needs-chairman'].includes(p.status)).length;
 }
 
-/** The next calendar appointment, board meeting or scheduled call that has not started yet. */
+/** How long after its start time an unconcluded board meeting still shows as happening now. */
+export const MEETING_OPEN_GRACE_MS = 2 * 60 * 60 * 1000;
+const CLOSED_MEETING_STATUSES = new Set(['concluded', 'cancelled']);
+
+/**
+ * What the home screen shows next. A board meeting whose time has come but that has not
+ * been concluded comes first, marked live: people are waiting in the Boardroom. Otherwise
+ * the next appointment, meeting or scheduled call that has not started yet.
+ */
 export function nextAgendaItem(world = {}, now = Date.now()) {
+  const openMeetings = list(world.meetings).filter(m => !CLOSED_MEETING_STATUSES.has(m.status));
+  const live = openMeetings
+    .filter(m => { const t = toTime(m.start_at); return t !== null && t <= now && now - t < MEETING_OPEN_GRACE_MS; })
+    .sort((a, b) => toTime(a.start_at) - toTime(b.start_at))[0];
+  if (live) return { id: live.id, title: live.title, startsAt: live.start_at, kind: 'meeting', live: true, record: live };
   const appointments = list(world.calendarEvents)
     .filter(e => e.status !== 'cancelled')
     .map(e => ({ id: e.id, title: e.title, startsAt: e.starts_at, kind: 'appointment', record: e }));
-  const meetings = list(world.meetings)
-    .filter(m => m.status === 'scheduled')
+  const meetings = openMeetings
     .map(m => ({ id: m.id, title: m.title, startsAt: m.start_at, kind: 'meeting', record: m }));
   return [...appointments, ...meetings, ...upcomingCalls(world, now)]
     .filter(item => (toTime(item.startsAt) ?? -Infinity) > now)

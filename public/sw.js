@@ -1,4 +1,4 @@
-const CACHE='chairmans-office-v7';
+const CACHE='chairmans-office-v8';
 const PUBLIC_SHELL=['/offline.html','/icon-192.png','/icon-512.png','/apple-touch-icon.png','/manifest.webmanifest'];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const safeId=value=>typeof value==='string'&&UUID.test(value)?value:null;
