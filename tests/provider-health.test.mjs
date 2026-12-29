@@ -152,3 +152,8 @@ test('a step waiting for AI capacity is logged as waiting, not as an error', () 
   const ai = readFileSync('backend/src/ai.mjs', 'utf8');
   assert.match(ai, /if\(background&&!order\.length\)\{lastCapacityWaitAt=Date\.now\(\);/);
 });
+
+test('commercial steps label a missing AI answer so capacity waits are recognised', () => {
+  const src = readFileSync('lib/commercial-world.mjs', 'utf8');
+  assert.equal((src.match(/code:'AI_COMMERCIAL_UNAVAILABLE'/g) || []).length, 3);
+});

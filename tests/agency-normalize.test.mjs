@@ -97,3 +97,15 @@ test('a refused agenda decision says which rule refused it', async () => {
   assert.deepEqual(b, ['goal-id']);
   assert.deepEqual(parseAgendaDecision({decision: 'maintain', rationale: 'fine'}, allowed), {decision: 'maintain', goalId: null, rationale: 'fine'});
 });
+
+test('an action named in the choice field is filed as the action with its choice', () => {
+  const scope = {evidenceIds: [ids.src], contactIds: [], contacts: [], companyIds: [], companies: []};
+  const a = normalizeAgencyDecision({choice: 'communicate', actionType: 'none'}, scope);
+  assert.deepEqual([a.choice, a.actionType], ['consult', 'communicate']);
+  const b = normalizeAgencyDecision({choice: 'assign_task'}, scope);
+  assert.deepEqual([b.choice, b.actionType], ['delegate', 'assign-task']);
+  const c = normalizeAgencyDecision({choice: 'hire', actionType: 'hire'}, scope);
+  assert.deepEqual([c.choice, c.actionType], ['act', 'hire']);
+  // A real choice is left alone.
+  assert.equal(normalizeAgencyDecision({choice: 'consult', actionType: 'communicate'}, scope).choice, 'consult');
+});
