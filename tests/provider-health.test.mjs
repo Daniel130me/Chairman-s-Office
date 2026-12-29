@@ -44,12 +44,12 @@ test('background work leaves the fast free provider for live replies', async () 
   assert.deepEqual(orderForScope(['groq', 'freeai', 'openai'], false), ['groq', 'freeai', 'openai']);
 });
 
-test('text replies try the patient free gateway first; calls keep the fast order', async () => {
+test('requests are ordered by purpose; text replies keep the patient time limits', async () => {
   const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
-  assert.match(ai, /const order=patient\?patientOrder\(usable\):orderForScope\(usable,background\);/);
+  assert.match(ai, /const order=purpose\?orderForPurpose\(usable,\{purpose,background\}\):patient\?patientOrder\(usable\):orderForPurpose\(usable,\{background\}\);/);
   assert.match(ai, /providerTimeoutMs\(name,patient\)/);
   const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
-  assert.match(world, /\{fallback:null,patient:true\}/);
+  assert.match(world, /\{fallback:null,patient:true,purpose:'text'\}/);
 });
 
 test('reply text is read from every OpenAI-compatible shape', async () => {
@@ -65,7 +65,7 @@ test('thinking models get room to answer instead of stopping at the token cap', 
   const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
   assert.match(ai, /const THINKING_MAX_TOKENS=Object\.freeze\(\{text:4000,json:6000\}\);/);
   assert.match(ai, /if\(name==='freeai'\)payload\.max_tokens=json\?THINKING_MAX_TOKENS\.json:THINKING_MAX_TOKENS\.text;/);
-  assert.match(ai, /if\(name==='groq'\)\{payload\.max_tokens=json\?2500:1500;if\(\/gpt-oss\/\.test\(payload\.model\)\)payload\.reasoning_effort='low';\}/);
+  assert.match(ai, /if\(name==='groq'\|\|name==='cloudflare'\)\{payload\.max_tokens=json\?2500:1500;if\(\/gpt-oss\/\.test\(payload\.model\)\)payload\.reasoning_effort='low';\}/);
 });
 
 test('Groq rotates through its free models when one is rate-limited', async () => {
@@ -130,6 +130,6 @@ test('someone waiting on a reply still gets resting providers tried, last', asyn
 
 test('only providers with a key are offered, so an unconfigured one cannot hide the rest', () => {
   const ai = readFileSync('backend/src/ai.mjs', 'utf8');
-  assert.match(ai, /const configured=\(await effectiveOrder\(\)\)\.filter\(name=>config\(name,saved\)\.key\?\.trim\(\)\);/);
+  assert.match(ai, /const configured=\(await effectiveOrder\(\)\)\.filter\(name=>\{const c=config\(name,saved\);return c\.key\?\.trim\(\)&&urlForOrNative\(name,c\);\}\);/);
   assert.match(ai, /usableProviders\(configured,Date\.now\(\),\{lastResort:!background\}\)/);
 });

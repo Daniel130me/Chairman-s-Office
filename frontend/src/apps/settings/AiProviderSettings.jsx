@@ -110,6 +110,7 @@ export function AiProviderSettings({ notify }) {
  */
 function ProviderKeyBox({ provider, onChange, notify }) {
   const [key, setKey] = useState(''),
+    [accountId, setAccountId] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   async function save(e) {
@@ -118,8 +119,9 @@ function ProviderKeyBox({ provider, onChange, notify }) {
     setBusy(true);
     setError('');
     try {
-      const r = await api('/providers/keys/' + provider.name, { method: 'PUT', body: { key } });
+      const r = await api('/providers/keys/' + provider.name, { method: 'PUT', body: provider.needsAccount ? { key, accountId } : { key } });
       setKey('');
+      setAccountId('');
       onChange(r.providers);
       notify('Key saved for ' + provider.name + '.');
     } catch (err) {
@@ -145,23 +147,36 @@ function ProviderKeyBox({ provider, onChange, notify }) {
     <form className="provider-key" onSubmit={save}>
       {provider.savedKeyLast4 && (
         <p>
-          Your key ending {provider.savedKeyLast4}{' '}
+          Your key ending {provider.savedKeyLast4}
+          {provider.savedAccountLast4 ? ' · account ending ' + provider.savedAccountLast4 : ''}{' '}
           <button type="button" disabled={busy} onClick={remove}>
             Remove
           </button>
         </p>
+      )}
+      {provider.needsAccount && (
+        <input
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={'Account ID for ' + provider.name}
+          placeholder="Account ID"
+          value={accountId}
+          onChange={e => setAccountId(e.target.value)}
+          disabled={busy}
+        />
       )}
       <input
         type="password"
         autoComplete="off"
         spellCheck={false}
         aria-label={'API key for ' + provider.name}
-        placeholder={provider.savedKeyLast4 ? 'Paste a new key to replace it' : 'Paste API key'}
+        placeholder={provider.needsAccount ? 'API token' : provider.savedKeyLast4 ? 'Paste a new key to replace it' : 'Paste API key'}
         value={key}
         onChange={e => setKey(e.target.value)}
         disabled={busy}
       />{' '}
-      <button type="submit" disabled={busy || !key.trim()}>
+      <button type="submit" disabled={busy || !key.trim() || (provider.needsAccount && !accountId.trim())}>
         {busy ? 'Checking…' : 'Save key'}
       </button>
       {error && <p role="alert">{error}</p>}

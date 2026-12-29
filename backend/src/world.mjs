@@ -231,7 +231,7 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
       (await characterPrompt(user,c,history,w,{focus:body}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.':'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:''),
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
       // A text can take a moment to come back, like a busy person typing; a call cannot.
-      {fallback:null,patient:true}
+      {fallback:null,patient:true,purpose:'text'}
     );
   }
 
@@ -269,7 +269,8 @@ export async function answerLateMessage(userId,outgoing){
   const reply=await ask(
     (await characterPrompt(user,c,history,w,{focus:outgoing.body}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.':'')+' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine. Never mention technical problems.',
     (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
-    {fallback:null}
+    // Still the Chairman's own text or email, answered late: same providers as a live reply.
+    {fallback:null,purpose:'text'}
   );
   if(!reply)return false;
   await deliverCharacterReply({user,w,c,channel,body:outgoing.body,reply,outgoingId:outgoing.id,mailSubject:channel==='email'?normalizeMailSubject(outgoing.subject):null});
@@ -449,7 +450,7 @@ export async function runMeetingRound(roundId,userId,{deferWhenBusy=false}={}){
     const context=await characterPrompt(user,person,history.map(turn=>({direction:turn.speaker,body:turn.message})),w,{focus:[m.title,...history.slice(-3).map(t=>t.message)].join(' '),meeting:true});
     const allowInterjection=saved>0&&contacts.length>1&&!round.requested_contact_id;
     const prompt=buildMeetingPrompt({meetingTitle:m.title,empireName:w.name,person,attendees:allContacts,history,followUp:!!round.source_round_id,allowInterjection});
-    const reply=await ask(context+' You are a distinct executive in a private board meeting. '+HUMAN_VOICE_RULES+' Be candid, realistic and evidence-led. Keep spoken replies conversational and concise, normally two or three short sentences. Do not invent financial facts or completed actions.',prompt,{fallback:null});
+    const reply=await ask(context+' You are a distinct executive in a private board meeting. '+HUMAN_VOICE_RULES+' Be candid, realistic and evidence-led. Keep spoken replies conversational and concise, normally two or three short sentences. Do not invent financial facts or completed actions.',prompt,{fallback:null,purpose:'conversation'});
     if(reply===null&&deferWhenBusy){
      // Every provider was busy: pause here and come back to this speaker.
      if(await parkMeetingWorker(userId,roundId,workerToken,MEETING_BUSY_WAIT_MS))return {id:roundId,status:'waiting',waitMs:MEETING_BUSY_WAIT_MS};
