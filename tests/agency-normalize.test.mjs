@@ -36,7 +36,10 @@ test('a no-action choice gets the matching action type; act with no action becom
 test('a missing title is taken from the reason, but real gaps still fail', () => {
   assert.equal(decide({choice: 'defer', actionType: 'none', reason: 'Waiting for the CFO. Then decide.'}).title, 'Waiting for the CFO');
   assert.equal(decide({choice: 'act', actionType: 'expense', title: 'Buy', reason: 'Need it.', payload: {companyId: 'Unknown Co', amount: '100', description: 'x'}}), null);
-  assert.equal(decide({choice: 'delegate', actionType: 'communicate', title: 't', reason: 'r', payload: {recipientId: ids.daniel, body: 'b'}}), null);
+  // A mismatched label is realigned to the action (a message is a consultation)...
+  assert.equal(decide({choice: 'delegate', actionType: 'communicate', title: 't', reason: 'r', payload: {recipientId: ids.daniel, body: 'b'}})?.choice, 'consult');
+  // ...but a message to nobody known is still a real gap.
+  assert.equal(decide({choice: 'consult', actionType: 'communicate', title: 't', reason: 'r', payload: {recipientId: 'Nobody Known', body: 'b'}}), null);
 });
 
 test('a refused decision says which rule refused it', async () => {
@@ -71,4 +74,14 @@ test('common harmless variations are accepted', () => {
   assert.equal(normalizeAgencyDecision({choice: 'delegate', type: 'ASSIGN_TASK'}, scope).actionType, 'assign-task');
   // A real top-level decision is never mistaken for a wrapper.
   assert.equal(normalizeAgencyDecision({choice: 'defer', result: {x: 1}}, scope).choice, 'defer');
+});
+
+test('a choice label that disagrees with its action follows the action', () => {
+  const scope = {evidenceIds: [ids.src], contactIds: [], contacts: [], companyIds: [], companies: []};
+  assert.equal(normalizeAgencyDecision({choice: 'delegate', actionType: 'communicate'}, scope).choice, 'consult');
+  assert.equal(normalizeAgencyDecision({choice: 'investigate', actionType: 'communicate'}, scope).choice, 'consult');
+  assert.equal(normalizeAgencyDecision({choice: 'consult', actionType: 'assign-task'}, scope).choice, 'delegate');
+  // Matching pairs and refusals are untouched.
+  assert.equal(normalizeAgencyDecision({choice: 'delegate', actionType: 'assign-task'}, scope).choice, 'delegate');
+  assert.equal(normalizeAgencyDecision({choice: 'refuse', actionType: 'communicate'}, scope).actionType, 'none');
 });
