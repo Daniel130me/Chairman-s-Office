@@ -181,3 +181,8 @@
 
 /* Mail list: subject line under the sender, bold while unread, with an unread dot. */
 .mail-row .row-copy strong{margin-bottom:3px}.mail-subject{color:var(--ink)!important;font-weight:600;margin-bottom:2px}.mail-subject.unread{font-weight:800}.unread-dot{width:9px;height:9px;border-radius:50%;background:#357fbe;flex-shrink:0}
+
+/* Provider key box in Settings › AI providers */
+.provider-key{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.provider-key p{width:100%;margin:0}
+.provider-key input{flex:1 1 180px;min-width:0;font-family:ui-monospace,monospace}

@@ -30,8 +30,8 @@ test('provider status follows the configured order and model names',async()=>{
     process.env.GROQ_API_KEY='';
     process.env.ZAI_MODEL='glm-4.7-flash';
     assert.deepEqual(await aiStatus(),[
-      {name:'zai',model:'glm-4.7-flash',configured:true},
-      {name:'groq',model:'openai/gpt-oss-20b',configured:false}
+      {name:'zai',model:'glm-4.7-flash',configured:true,keySource:'server',savedKeyLast4:null},
+      {name:'groq',model:'openai/gpt-oss-20b',configured:false,keySource:null,savedKeyLast4:null}
     ]);
   }finally{
     for(const [key,value] of [['AI_ORDER',previous.order],['GROQ_API_KEY',previous.groq],['ZAI_API_KEY',previous.zai],['ZAI_MODEL',previous.zaiModel]]){
@@ -48,7 +48,7 @@ test('the freeai provider is available by default and reads its key and model fr
     process.env.AI_ORDER='freeai';
     process.env.FREEAI_API_KEY='test-key';
     delete process.env.FREEAI_MODEL;
-    assert.deepEqual(await aiStatus(null),[{name:'freeai',model:'auto/coding:free',configured:true}]);
+    assert.deepEqual(await aiStatus(null),[{name:'freeai',model:'auto/coding:free',configured:true,keySource:'server',savedKeyLast4:null}]);
   }finally{
     for(const [name,value] of [['AI_ORDER',previous.order],['FREEAI_API_KEY',previous.key],['FREEAI_MODEL',previous.model]]){
       if(value===undefined)delete process.env[name];else process.env[name]=value;

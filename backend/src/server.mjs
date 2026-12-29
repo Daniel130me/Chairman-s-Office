@@ -21,7 +21,7 @@ app.get('/api/me',safe(async(req,res)=>res.json({user:req.user})));
 app.post('/api/auth/logout',safe(async(req,res)=>{await endSession(req);res.clearCookie('co_session',{sameSite:'lax',path:'/'});res.json({ok:true});}));
 app.post('/api/world',safe(async(req,res)=>res.status(201).json({world:await createWorld(req.user,req.body)})));
 app.get('/api/state',safe(async(req,res)=>res.json({user:req.user,state:await state(req.user.id)})));
-app.get('/api/providers',safe(async(req,res)=>res.json({providers:aiStatus(),voice:'Vapi Web SDK'})));
+app.get('/api/providers',safe(async(req,res)=>res.json({providers:await aiStatus(),voice:'Vapi Web SDK'})));
 app.post('/api/messages/:id',safe(async(req,res)=>res.json(await message(req.user,req.params.id,req.body.body,req.body.channel))));
 app.put('/api/contacts/:id/voice',safe(async(req,res)=>{const rows=await sql('UPDATE contacts SET voice_id=$1,vapi_assistant_id=$2 WHERE id=$3 AND user_id=$4 RETURNING id',[String(req.body.voiceId||'').slice(0,120)||null,String(req.body.vapiAssistantId||'').slice(0,120)||null,req.params.id,req.user.id]);if(!rows.length)return res.status(404).json({error:'Contact not found'});res.json({ok:true});}));
 app.post('/api/contacts/:id/request-call',safe(async(req,res)=>res.json({invite:await makeInvite(req.user,req.params.id)})));

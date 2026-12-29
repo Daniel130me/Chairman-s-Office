@@ -1,6 +1,7 @@
 import {markProviderFailure,markProviderSuccess,usableProviders,orderForScope,markModelLimited,usableModels} from '../../lib/provider-health.mjs';
 import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground} from '../../lib/autonomous-ai-budget.mjs';
 import {sql} from './db.mjs';
+import {savedProviderKeys,savedKeySummary} from '../../lib/provider-keys.mjs';
 const definitions={
   groq:{url:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-20b'},
   gemini:{model:'gemini-2.5-flash'},
@@ -15,7 +16,12 @@ const defaultOrder=['groq','mistral','openrouter','openai','freeai','gemini'];
 
 // Explicit server-only references also work in bundlers that rewrite env access.
 // Read at request time; never serialize a credential to a workflow argument.
-function config(name){
+// A key the Chairman saved in Settings (lib/provider-keys.mjs) replaces the server's key.
+function config(name,saved={}){
+  const own=serverConfig(name);
+  return saved[name]?.key?{...own,key:saved[name].key,source:'saved'}:{...own,source:own.key?'server':null};
+}
+function serverConfig(name){
   switch(name){
     case 'groq':return {key:process.env.GROQ_API_KEY,model:process.env.GROQ_MODEL,models:groqModels()};
     case 'gemini':return {key:process.env.GEMINI_API_KEY,model:process.env.GEMINI_MODEL};
@@ -47,9 +53,12 @@ async function record(provider,model,attempts,successes,input,output){
  await sql("INSERT INTO ai_provider_usage(user_id,day,provider,model,attempts,successes,input_tokens,output_tokens,metered) VALUES($1,(now() AT TIME ZONE 'UTC')::date,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,day,provider,model) DO UPDATE SET attempts=ai_provider_usage.attempts+excluded.attempts,successes=ai_provider_usage.successes+excluded.successes,input_tokens=ai_provider_usage.input_tokens+excluded.input_tokens,output_tokens=ai_provider_usage.output_tokens+excluded.output_tokens,metered=ai_provider_usage.metered+excluded.metered",[userId,provider,model,attempts,successes,known?input:0,known?output:0,known?1:0]).catch(e=>console.warn('Provider accounting',e.code||e.name));
 }
 export async function aiStatus(userId){
+  const summary=userId?await savedKeySummary(userId):{};
   return (await effectiveOrder(userId)).map(name=>{
     const c=config(name);
-    return {name,model:c.model||definitions[name].model,configured:!!c.key?.trim()};
+    // Never the key itself: whether one is set, whose it is, and its last four characters.
+    return {name,model:c.model||definitions[name].model,configured:!!(summary[name]||c.key?.trim()),
+      keySource:summary[name]?'saved':(c.key?.trim()?'server':null),savedKeyLast4:summary[name]?.last4||null};
   });
 }
 export function parseOutput(value,json){
@@ -169,9 +178,10 @@ export function patientOrder(order){
 export async function ask(system,prompt,{fallback='',json=false,validate,patient=false}={}){
   const usable=usableProviders(await effectiveOrder());
   const order=patient?patientOrder(usable):orderForScope(usable,aiInBackground());
+  const saved=await savedProviderKeys(aiUserId());
   let attempted=0;
   for(const name of order){
-    const c=config(name);
+    const c=config(name,saved);
     if(!c.key?.trim()){console.warn('AI provider not configured',name);continue;}
     attempted++;
     const controller=new AbortController();
@@ -202,8 +212,9 @@ export async function ask(system,prompt,{fallback='',json=false,validate,patient
 // OpenAI-compatible providers that can stream (used by the live voice brain), in the
 // user's effective order. Keys stay server-side; callers must never serialise them.
 export async function streamingProviders(userId){
+  const saved=await savedProviderKeys(userId);
   return (await effectiveOrder(userId)).map(name=>{
-    const c=config(name);
+    const c=config(name,saved);
     return {name,url:definitions[name].url,model:c.model||definitions[name].model,key:c.key?.trim()};
   }).filter(p=>p.url&&p.key);
 }

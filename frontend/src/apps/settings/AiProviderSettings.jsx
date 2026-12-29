@@ -18,6 +18,10 @@ export function AiProviderSettings({ notify }) {
   useEffect(() => {
     void refresh();
   }, []);
+  // After a key is saved or removed: new status, same usage and order.
+  function setProviders(providers) {
+    setData(d => ({ ...d, providers }));
+  }
   function move(i, d) {
     setOrder(old => {
       const next = [...old];
@@ -56,8 +60,9 @@ export function AiProviderSettings({ notify }) {
               {i + 1}. {name}
             </b>
             <p>
-              {p.model} · {p.configured ? 'Configured' : 'Not configured'}
+              {p.model} · {p.keySource === 'saved' ? 'Your key' : p.keySource === 'server' ? 'App key' : 'No key'}
             </p>
+            <ProviderKeyBox provider={p} onChange={setProviders} notify={notify} />
             <p>
               Today: {sum('attempts')} requests · {sum('successes')} HTTP successes · {sum('metered')} metered
               responses
@@ -98,3 +103,68 @@ export function AiProviderSettings({ notify }) {
   );
 }
 // Plain download link: the authenticated session cookie is sent automatically.
+
+/**
+ * One provider's key. The key typed here is sent once, checked with the provider by the
+ * server, and stored encrypted; it is never shown again, only its last four characters.
+ */
+function ProviderKeyBox({ provider, onChange, notify }) {
+  const [key, setKey] = useState(''),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  async function save(e) {
+    e.preventDefault();
+    if (!key.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api('/providers/keys/' + provider.name, { method: 'PUT', body: { key } });
+      setKey('');
+      onChange(r.providers);
+      notify('Key saved for ' + provider.name + '.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api('/providers/keys/' + provider.name, { method: 'DELETE' });
+      onChange(r.providers);
+      notify('Your ' + provider.name + ' key was removed.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="provider-key" onSubmit={save}>
+      {provider.savedKeyLast4 && (
+        <p>
+          Your key ending {provider.savedKeyLast4}{' '}
+          <button type="button" disabled={busy} onClick={remove}>
+            Remove
+          </button>
+        </p>
+      )}
+      <input
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        aria-label={'API key for ' + provider.name}
+        placeholder={provider.savedKeyLast4 ? 'Paste a new key to replace it' : 'Paste API key'}
+        value={key}
+        onChange={e => setKey(e.target.value)}
+        disabled={busy}
+      />{' '}
+      <button type="submit" disabled={busy || !key.trim()}>
+        {busy ? 'Checking…' : 'Save key'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
