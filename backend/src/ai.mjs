@@ -1,4 +1,4 @@
-import {markProviderFailure,markProviderSuccess,usableProviders,orderForScope} from '../../lib/provider-health.mjs';
+import {markProviderFailure,markProviderSuccess,usableProviders,orderForScope,markModelLimited,usableModels} from '../../lib/provider-health.mjs';
 import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground} from '../../lib/autonomous-ai-budget.mjs';
 import {sql} from './db.mjs';
 const definitions={
@@ -17,7 +17,7 @@ const defaultOrder=['groq','mistral','openrouter','openai','freeai','gemini'];
 // Read at request time; never serialize a credential to a workflow argument.
 function config(name){
   switch(name){
-    case 'groq':return {key:process.env.GROQ_API_KEY,model:process.env.GROQ_MODEL};
+    case 'groq':return {key:process.env.GROQ_API_KEY,model:process.env.GROQ_MODEL,models:groqModels()};
     case 'gemini':return {key:process.env.GEMINI_API_KEY,model:process.env.GEMINI_MODEL};
     case 'zai':return {key:process.env.ZAI_API_KEY,model:process.env.ZAI_MODEL};
     case 'mistral':return {key:process.env.MISTRAL_API_KEY,model:process.env.MISTRAL_MODEL};
@@ -70,6 +70,10 @@ async function requestGemini(system,prompt,signal,json,c,dispatch){
   const result=await response.json();await record('gemini',model,0,1,result.usageMetadata?.promptTokenCount,result.usageMetadata?.candidatesTokenCount);const parts=result.candidates?.[0]?.content?.parts||[];
   return parts.filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('')||null;
 }
+/** Some models write their reasoning inside <think> tags before the answer; only the answer is kept. */
+export function stripThinking(text){
+  return String(text||'').replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^[\s\S]*<\/think>/i,'').trim();
+}
 /** Output room for thinking models on the free gateway. */
 const THINKING_MAX_TOKENS=Object.freeze({text:4000,json:6000});
 /**
@@ -79,7 +83,7 @@ const THINKING_MAX_TOKENS=Object.freeze({text:4000,json:6000});
 export function completionText(result){
   const choice=result?.choices?.[0];
   const content=choice?.message?.content;
-  if(typeof content==='string'&&content.trim())return content;
+  if(typeof content==='string'&&stripThinking(content))return stripThinking(content);
   if(Array.isArray(content)){
     const joined=content.map(part=>typeof part==='string'?part:(part?.type==='text'||part?.type==='output_text')?part.text||'':'').join('');
     if(joined.trim())return joined;
@@ -87,7 +91,27 @@ export function completionText(result){
   if(typeof choice?.text==='string'&&choice.text.trim())return choice.text;
   return null;
 }
+// Groq's free limits are per model, so a rate-limited model hands over to the next.
+// GROQ_MODELS (comma-separated) overrides; GROQ_MODEL, if set, goes first.
+const GROQ_FREE_MODELS=Object.freeze(['openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3.8-27b']);
+function groqModels(){
+  const configured=String(process.env.GROQ_MODELS||'').split(',').map(m=>m.trim()).filter(Boolean);
+  const base=configured.length?configured:GROQ_FREE_MODELS;
+  const first=String(process.env.GROQ_MODEL||'').trim();
+  return first?[first,...base.filter(m=>m!==first)]:[...base];
+}
 async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
+  // Providers with several models try them in turn on a rate limit (429).
+  const models=c.models?.length?usableModels(name,c.models):[c.model||definitions[name].model];
+  for(const [i,model] of models.entries()){
+    const outcome=await requestCompatibleModel(name,system,prompt,signal,json,{...c,model},dispatch);
+    if(outcome!=='rate-limited')return outcome;
+    markModelLimited(name,model);
+    if(i===models.length-1)markProviderFailure(name,429,'rate_limit_exceeded');
+  }
+  return null;
+}
+async function requestCompatibleModel(name,system,prompt,signal,json,c,dispatch){
   const provider=definitions[name];
   const payload={model:c.model||provider.model,
     messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:json?0.3:0.78,max_tokens:json?1800:850};
@@ -102,7 +126,7 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
   // stop at finish_reason "length" with no reply, so they get room to finish:
   // the free gateway generously (it costs nothing), Groq's gpt-oss with brief reasoning.
   if(name==='freeai')payload.max_tokens=json?THINKING_MAX_TOKENS.json:THINKING_MAX_TOKENS.text;
-  if(name==='groq'&&/gpt-oss/.test(payload.model)){payload.reasoning_effort='low';payload.max_tokens=json?2500:1500;}
+  if(name==='groq'){payload.max_tokens=json?2500:1500;if(/gpt-oss/.test(payload.model))payload.reasoning_effort='low';}
   // Native JSON mode when supported; gateways/models may reject it, in which
   // case retry once without that optional field under the same time budget.
   if(json&&['groq','mistral','openrouter','openai'].includes(name))payload.response_format={type:'json_object'};
@@ -117,6 +141,8 @@ async function requestCompatible(name,system,prompt,signal,json,c,dispatch){
     // passing rate limit (rate_limit_exceeded). Only the code is logged, never the body.
     const code=await response.json().then(body=>body?.error?.code||body?.error?.type||'',()=>'');
     console.warn('AI provider HTTP status',name,response.status,String(code).slice(0,60));
+    // A per-model rate limit on a multi-model provider: the caller tries the next model.
+    if(response.status===429&&c.models?.length>1&&!/quota|credit|billing|exhausted/i.test(String(code)))return 'rate-limited';
     markProviderFailure(name,response.status,code);
     return null;
   }

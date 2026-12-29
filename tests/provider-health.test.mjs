@@ -65,5 +65,26 @@ test('thinking models get room to answer instead of stopping at the token cap', 
   const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
   assert.match(ai, /const THINKING_MAX_TOKENS=Object\.freeze\(\{text:4000,json:6000\}\);/);
   assert.match(ai, /if\(name==='freeai'\)payload\.max_tokens=json\?THINKING_MAX_TOKENS\.json:THINKING_MAX_TOKENS\.text;/);
-  assert.match(ai, /payload\.reasoning_effort='low';payload\.max_tokens=json\?2500:1500;/);
+  assert.match(ai, /if\(name==='groq'\)\{payload\.max_tokens=json\?2500:1500;if\(\/gpt-oss\/\.test\(payload\.model\)\)payload\.reasoning_effort='low';\}/);
+});
+
+test('Groq rotates through its free models when one is rate-limited', async () => {
+  const {markModelLimited, usableModels, resetProviderHealth} = await import('../lib/provider-health.mjs');
+  resetProviderHealth();
+  const models = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'];
+  const now = 5_000_000;
+  markModelLimited('groq', 'openai/gpt-oss-20b', now);
+  assert.deepEqual(usableModels('groq', models, now + 1000), ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']);
+  assert.deepEqual(usableModels('groq', models, now + 61_000), models);
+  resetProviderHealth();
+  const ai = readFileSync(new URL('../backend/src/ai.mjs', import.meta.url), 'utf8');
+  assert.match(ai, /const GROQ_FREE_MODELS=Object\.freeze\(\['openai\/gpt-oss-20b','openai\/gpt-oss-120b','qwen\/qwen3\.8-27b'\]\);/);
+  assert.match(ai, /if\(outcome!=='rate-limited'\)return outcome;/);
+});
+
+test('visible thinking is stripped from replies', async () => {
+  const {stripThinking, completionText} = await import('../backend/src/ai.mjs');
+  assert.equal(stripThinking('<think>plan the reply</think>On it.'), 'On it.');
+  assert.equal(stripThinking('half a thought</think> Done.'), 'Done.');
+  assert.equal(completionText({choices: [{message: {content: '<think>x</think>'}}]}), null);
 });
