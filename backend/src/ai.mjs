@@ -1,4 +1,4 @@
-import {markProviderFailure,markProviderSuccess,usableProviders,orderForScope,markModelLimited,usableModels} from '../../lib/provider-health.mjs';
+import {markProviderFailure,markProviderSuccess,markProviderStalled,usableProviders,orderForScope,markModelLimited,usableModels} from '../../lib/provider-health.mjs';
 import {reserveProviderAttempt,finishProviderAttempt,aiUserId,aiInBackground} from '../../lib/autonomous-ai-budget.mjs';
 import {sql} from './db.mjs';
 import {savedProviderKeys,savedKeySummary} from '../../lib/provider-keys.mjs';
@@ -203,6 +203,7 @@ export async function ask(system,prompt,{fallback='',json=false,validate,patient
     }catch(error){
       if(error.code==='AUTONOMY_LIMIT')throw error;
       console.warn('AI provider fallback',name,error.name||'Error');
+      markProviderStalled(name);
     }finally{clearTimeout(timeout);await finishProviderAttempt(ticket,outputCharacters,success).catch(error=>console.warn('AI usage result accounting',error.code||error.name));}
   }
   console.warn('AI providers exhausted',order.join(','),'attempted',attempted);

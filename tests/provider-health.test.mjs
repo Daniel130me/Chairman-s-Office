@@ -88,3 +88,30 @@ test('visible thinking is stripped from replies', async () => {
   assert.equal(stripThinking('half a thought</think> Done.'), 'Done.');
   assert.equal(completionText({choices: [{message: {content: '<think>x</think>'}}]}), null);
 });
+
+test('a provider that keeps failing is rested longer each time, and one success forgives it', async () => {
+  const {streakRest, markProviderFailure, markProviderStalled, markProviderSuccess, usableProviders, resetProviderHealth,
+    STREAK_BASE_MS, STREAK_MAX_MS} = await import('../lib/provider-health.mjs');
+  assert.equal(streakRest(1), 0);
+  assert.equal(streakRest(2), 0);
+  assert.equal(streakRest(3), STREAK_BASE_MS);
+  assert.equal(streakRest(4), STREAK_BASE_MS * 2);
+  assert.equal(streakRest(40), STREAK_MAX_MS);
+  resetProviderHealth();
+  const t = 1_000_000;
+  // Two timeouts: still tried. The third: rested.
+  markProviderStalled('freeai', t);
+  markProviderStalled('freeai', t);
+  assert.deepEqual(usableProviders(['freeai', 'groq'], t + 1), ['freeai', 'groq']);
+  markProviderStalled('freeai', t);
+  assert.deepEqual(usableProviders(['freeai', 'groq'], t + 1), ['groq']);
+  assert.deepEqual(usableProviders(['freeai', 'groq'], t + STREAK_BASE_MS + 1), ['freeai', 'groq']);
+  // Repeated rate limits escalate beyond the one-minute rest.
+  for (let i = 0; i < 5; i++) markProviderFailure('gemini', 429, '', t);
+  assert.deepEqual(usableProviders(['gemini', 'groq'], t + 5 * 60e3), ['groq']);
+  // A success clears both the rest and the count.
+  markProviderSuccess('gemini');
+  markProviderStalled('gemini', t);
+  assert.deepEqual(usableProviders(['gemini', 'groq'], t + 1), ['gemini', 'groq']);
+  resetProviderHealth();
+});
