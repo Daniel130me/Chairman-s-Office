@@ -191,6 +191,10 @@ function providerTimeoutMs(name,patient=false){
 export function patientOrder(order){
   return [...order.filter(n=>SLOW_PROVIDERS.has(n)),...order.filter(n=>!SLOW_PROVIDERS.has(n))];
 }
+// When background work last stood down because every provider was resting.
+let lastCapacityWaitAt=0;
+/** True if background work stood down for lack of AI capacity within the last minute. */
+export function backgroundWaitingForCapacity(now=Date.now()){return now-lastCapacityWaitAt<60_000;}
 /**
  * purpose: 'text' (the Chairman's texts and emails), 'conversation' (meetings and calls),
  * or none (anything else). It decides which provider is tried first (orderForPurpose).
@@ -203,6 +207,8 @@ export async function ask(system,prompt,{fallback='',json=false,validate,patient
   const configured=(await effectiveOrder()).filter(name=>{const c=config(name,saved);return c.key?.trim()&&urlForOrNative(name,c);});
   const usable=usableProviders(configured,Date.now(),{lastResort:!background});
   const order=purpose?orderForPurpose(usable,{purpose,background}):patient?patientOrder(usable):orderForPurpose(usable,{background});
+  // Every provider is resting: background work waits instead of retrying them all.
+  if(background&&!order.length){lastCapacityWaitAt=Date.now();console.info('[AI] background waits: every provider is resting',aiStage()||'direct');return fallback;}
   // Size only, never content: lets background prompt trimming be measured on real traffic.
   if(background)console.info('[Prompt] background',aiStage()||'direct',system.length+prompt.length,'chars');
   let attempted=0;

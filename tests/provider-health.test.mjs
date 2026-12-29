@@ -13,7 +13,7 @@ test('out-of-credit providers rest long, rate limits briefly, size errors not at
   assert.equal(cooldownFor(500), 0);
 });
 
-test('resting providers are skipped, recover after the cool-down or a success, and never all at once', () => {
+test('resting providers are skipped, recover after the cool-down or a success; when all rest, only someone waiting tries them', () => {
   resetProviderHealth();
   const order = ['openai', 'groq', 'freeai'];
   const now = 1_000_000;
@@ -22,7 +22,8 @@ test('resting providers are skipped, recover after the cool-down or a success, a
   assert.deepEqual(usableProviders(order, now + ACCOUNT_COOLDOWN_MS + 1), order);
   markProviderFailure('groq', 402, '', now);
   markProviderFailure('freeai', 402, '', now);
-  assert.deepEqual(usableProviders(order, now + 1000), order, 'if every provider rests, all are still tried');
+  assert.deepEqual(usableProviders(order, now + 1000), [], 'background work waits while every provider rests');
+  assert.deepEqual(usableProviders(order, now + 1000, {lastResort: true}), order, 'someone waiting still gets them all tried');
   resetProviderHealth();
   markProviderFailure('openai', 402, '', now);
   markProviderSuccess('openai');
@@ -132,4 +133,22 @@ test('only providers with a key are offered, so an unconfigured one cannot hide 
   const ai = readFileSync('backend/src/ai.mjs', 'utf8');
   assert.match(ai, /const configured=\(await effectiveOrder\(\)\)\.filter\(name=>\{const c=config\(name,saved\);return c\.key\?\.trim\(\)&&urlForOrNative\(name,c\);\}\);/);
   assert.match(ai, /usableProviders\(configured,Date\.now\(\),\{lastResort:!background\}\)/);
+});
+
+test('background work waits while every provider rests; someone waiting still gets them all tried', async () => {
+  const {markProviderFailure, usableProviders, resetProviderHealth} = await import('../lib/provider-health.mjs');
+  resetProviderHealth();
+  const t = 9_000_000;
+  markProviderFailure('groq', 402, '', t);
+  markProviderFailure('freeai', 402, '', t);
+  assert.deepEqual(usableProviders(['groq', 'freeai'], t + 1), []);
+  assert.deepEqual(usableProviders(['groq', 'freeai'], t + 1, {lastResort: true}), ['groq', 'freeai']);
+  resetProviderHealth();
+});
+
+test('a step waiting for AI capacity is logged as waiting, not as an error', () => {
+  const engine = readFileSync('lib/world-engine.mjs', 'utf8');
+  assert.match(engine, /if\(\/_UNAVAILABLE\$\/\.test\(code\)&&backgroundWaitingForCapacity\(\)\)\{code='AI_CAPACITY_WAIT';/);
+  const ai = readFileSync('backend/src/ai.mjs', 'utf8');
+  assert.match(ai, /if\(background&&!order\.length\)\{lastCapacityWaitAt=Date\.now\(\);/);
 });
