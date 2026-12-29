@@ -1,5 +1,6 @@
 "use step";
 import {mergeTranscript} from '../../lib/executive-experience-rules.mjs';
+import {localWhen,presentMoment,PRESENT_MOMENT_RULE} from '../../lib/present-moment.mjs';
 
 import {sql,one,transaction,uid,iso} from './db.mjs';
 import {ask} from './ai.mjs';
@@ -102,11 +103,6 @@ const evidence=(value,limit)=>{const text=JSON.stringify(value??null);return lim
 // (reports are 120-300 word memos), so their latest two are carried in full.
 const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:4500};
 
-/** "Tuesday 29 December, 10:00" in the world's own timezone, the way people say times. */
-function localWhen(value,timezone){
-  try{return new Intl.DateTimeFormat('en-GB',{timeZone:timezone||'UTC',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(value));}
-  catch{return new Date(value).toISOString();}
-}
 // Lean text-reply briefing sizes (see lib/briefing-relevance.mjs).
 const LEAN_NEWS_LIMIT=4,LEAN_GOAL_LIMIT=2,LEAN_HISTORY_CHARS=2000,LEAN_PSYCHOLOGY_CHARS=900;
 async function characterPrompt(user,contact,history,world,{voice=false,focus=null}={}){
@@ -164,6 +160,9 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     standingOrdersText(intelligence.standingOrders),
     upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (booked, authoritative; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>({title:m.title,when:localWhen(m.start_at,world.timezone)})),600)+'.':'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
+    // Without the present moment, relative words written earlier ("tomorrow") are repeated
+    // as if still true. Every briefing states it, in the world's own timezone.
+    'Right now it is '+presentMoment(world)+'. '+PRESENT_MOMENT_RULE,
     'Recent exchange: '+historyText+'.',
     voice?'':grounding,
     'Conversation history is evidence of what was said, not proof that an action happened. Never claim a calendar invitation, meeting, call, message, task or other action was created, sent, scheduled or completed unless a successful tool result or authoritative record confirms it. If no action result is available, say it is unconfirmed. A declined colleague call does not confirm a meeting. Distinguish the Chairman’s proposed time from the other participant’s acceptance. Never say you are drafting, preparing, reviewing, or will send something shortly unless a durable action has actually been queued. If you can provide the requested information now, provide it now. Otherwise state the specific missing information or action and do not imply background work. Do not repeat vague promises or invent future work; answer the latest question directly. Interpret brief acknowledgments using the immediately preceding exchange; if no decision is needed, acknowledge briefly rather than inventing an agenda. Speak in first person as your own character and address the Chairman, never yourself.',
