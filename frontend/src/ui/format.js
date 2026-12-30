@@ -49,6 +49,25 @@ export function standingChange(before={},after={}){
   return line?line[0].toUpperCase()+line.slice(1):'';
 }
 
+/** Starting labels that should give way to what the dealings have become. */
+const GENERIC_RELATIONSHIPS=new Set(['new professional contact','external stakeholder','']);
+/** Exchanges, trust and tension that change a generic label. */
+export const RELATIONSHIP_THRESHOLDS=Object.freeze({trustedDealings:5,trustedTrust:70,strainedTension:60});
+
+/**
+ * The relationship as it stands: a specific role (executive, friend, rival, investor…)
+ * is kept; a generic starting label follows the real dealings with the Chairman.
+ */
+export function relationshipLabel(c={}){
+  const stored=String(c.relationship||'').trim();
+  if(!GENERIC_RELATIONSHIPS.has(stored.toLowerCase()))return stored;
+  const t=RELATIONSHIP_THRESHOLDS,dealings=Number(c.dealings)||0;
+  if(Number(c.tension)>=t.strainedTension)return 'Strained relationship';
+  if(dealings>=t.trustedDealings&&Number(c.trust)>=t.trustedTrust)return 'Trusted contact';
+  if(dealings>=1)return 'Professional contact';
+  return stored||'New contact';
+}
+
 export function scoreWord(score,bands=STANDING_WORDS){
   const value=Number(score);
   if(score===null||score===undefined||score===''||!Number.isFinite(value))return 'Not yet clear';

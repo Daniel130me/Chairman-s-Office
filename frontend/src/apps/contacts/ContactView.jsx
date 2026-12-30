@@ -7,7 +7,7 @@ import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
 import { Primary } from '../../ui/Primary.jsx';
-import { scoreWord, standingChange, STANDING_WORDS, LEVEL_WORDS, MOOD_WORDS } from '../../ui/format.js';
+import { scoreWord, standingChange, relationshipLabel, STANDING_WORDS, LEVEL_WORDS, MOOD_WORDS } from '../../ui/format.js';
 
 /** What the contact card says about how a person stands with the Chairman (stored as 0-100). */
 const STANDING_ROWS = [
@@ -57,7 +57,7 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
         <h3>Where you stand</h3>
         <div className="fact-row">
           <span>Relationship</span>
-          <b>{c.relationship}</b>
+          <b>{relationshipLabel(c)}</b>
         </div>
         {STANDING_ROWS.map(([label, key, words]) => (
           <div className="fact-row" key={key}>

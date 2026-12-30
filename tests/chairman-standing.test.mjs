@@ -89,3 +89,15 @@ test('moods are recounted at night too; only acting on them waits for daytime', 
   assert.ok(drives.indexOf('await saveDrives(') < drives.indexOf('if (night) continue;'));
   assert.ok(drives.indexOf('if (night) continue;') < drives.indexOf('chooseAction({drives'));
 });
+
+test('a generic relationship label follows the real dealings; specific roles stay', async () => {
+  const {relationshipLabel} = await import('../frontend/src/ui/format.js');
+  const base = {relationship: 'New professional contact', trust: 50, tension: 10};
+  assert.equal(relationshipLabel({...base, dealings: 0}), 'New professional contact');
+  assert.equal(relationshipLabel({...base, dealings: 1}), 'Professional contact');
+  assert.equal(relationshipLabel({...base, dealings: 6, trust: 75}), 'Trusted contact');
+  assert.equal(relationshipLabel({...base, dealings: 6, trust: 60}), 'Professional contact');
+  assert.equal(relationshipLabel({...base, relationship: 'external stakeholder', tension: 65, dealings: 0}), 'Strained relationship');
+  assert.equal(relationshipLabel({relationship: 'executive', tension: 90, dealings: 0}), 'executive');
+  assert.equal(relationshipLabel({}), 'New contact');
+});
