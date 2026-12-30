@@ -95,3 +95,19 @@ test('a finished task names who finished what; a contract keeps its own name', (
     {title: 'Daniel Mercer', body: 'Finished: Payroll report · 2026-11', target: 'activity'});
   assert.equal(pushNotification({kind: 'contract-drafted', title: 'Facilities Audit', body: 'Northstar accepted in principle.', contact_name: 'Nadia Mensah'}).title, 'Facilities Audit');
 });
+
+test('news and market updates stay off the real phone but show in the virtual phone shade', async () => {
+  const {pushEventKinds, IN_APP_ONLY_KINDS} = await import('../lib/event-notifications.mjs');
+  for (const kind of IN_APP_ONLY_KINDS) assert.ok(!pushEventKinds.includes(kind), kind);
+  assert.ok(pushEventKinds.includes('executive-message-received'));
+  const now = Date.parse('2026-12-30T10:00:00Z');
+  const at = m => new Date(now - m * 60000).toISOString();
+  const list = phoneNotifications({events: [
+    {id: 1, kind: 'news-digest', title: 'Older news', created_at: at(90)},
+    {id: 2, kind: 'news-digest', title: 'External business news updated', body: '9 new reports', created_at: at(20)},
+    {id: 3, kind: 'real-world-signals-updated', title: 'External indicators updated', created_at: at(40)},
+    {id: 4, kind: 'news-digest', title: 'Stale', created_at: at(60 * 20)},
+    {id: 5, kind: 'payroll-paid', title: 'Not an in-app update', created_at: at(5)}
+  ]}, [], now);
+  assert.deepEqual(list.map(n => [n.app, n.title]), [['news', 'External business news updated'], ['intelligence', 'External indicators updated']]);
+});

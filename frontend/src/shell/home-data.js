@@ -171,9 +171,35 @@ export function phoneNotifications(world = {}, pendingInvites = [], now = Date.n
     if (!latest.has(key) || toTime(latest.get(key).created_at) < at) latest.set(key, m);
   }
   const messages = [...latest.values()]
-    .sort((a, b) => toTime(b.created_at) - toTime(a.created_at))
     .map(m => messageNotification(m, contacts.get(m.contact_id)));
-  return [...calls, ...messages].slice(0, MAX_NOTIFICATIONS);
+  // Text from a person and news updates sit together, newest first, like a phone.
+  const rest = [...messages, ...updateNotifications(world, now)].sort((a, b) => (toTime(b.at) ?? 0) - (toTime(a.at) ?? 0));
+  return [...calls, ...rest].slice(0, MAX_NOTIFICATIONS);
+}
+
+/**
+ * Updates kept off the Chairman's real phone (news, market indicators): the latest of
+ * each kind from the last few hours, shown only in the virtual phone's shade. Kinds
+ * match IN_APP_ONLY_KINDS in lib/event-notifications.mjs.
+ */
+const UPDATE_APPS = Object.freeze({ 'news-digest': 'news', 'real-world-signals-updated': 'intelligence' });
+const UPDATE_WINDOW_MS = 12 * 60 * 60 * 1000;
+function updateNotifications(world, now) {
+  const newest = new Map();
+  for (const e of list(world.events)) {
+    if (!UPDATE_APPS[e.kind]) continue;
+    const at = toTime(e.created_at);
+    if (at === null || now - at > UPDATE_WINDOW_MS) continue;
+    if (!newest.has(e.kind) || toTime(newest.get(e.kind).created_at) < at) newest.set(e.kind, e);
+  }
+  return [...newest.values()].map(e => ({
+    id: 'event-' + e.id,
+    app: UPDATE_APPS[e.kind],
+    title: String(e.title || '').trim() || 'Update',
+    body: String(e.body || '').replace(/\s+/g, ' ').trim(),
+    at: e.created_at,
+    target: { page: UPDATE_APPS[e.kind] }
+  }));
 }
 
 /** Moves an app to the front of the recent-apps list without duplicates. */
