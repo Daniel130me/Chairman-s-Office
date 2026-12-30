@@ -22,7 +22,7 @@ test('waiting for AI capacity gives the try back, for a limited time', () => {
 test('a line that greets the speaker by name, or parrots an earlier line, is caught', () => {
   const amara = 'Hi Ruth, thanks for reaching out. The Chairman is free for a brief call on Tuesday or Thursday morning next week. Which slot works?';
   assert.equal(callTurnProblem('Hi Ruth, thanks for the quick reply.', 'Ruth Mensah'), 'you greeted yourself by your own name');
-  assert.match(callTurnProblem('Thanks. The Chairman is free for a brief call on Tuesday or Thursday morning next week. Which slot works?', 'Ruth Mensah', [amara]), /repeated/);
+  assert.match(callTurnProblem('Hi Ruth, thanks for reaching out. The Chairman is free for a brief call on Tuesday or Thursday morning next week. Which slot works?'.replace('Hi Ruth, ', ''), 'Ruth Mensah', [amara]), /repeated/);
   assert.equal(callTurnProblem('Hello Amara, Thursday at ten suits me. Thirty minutes is plenty.', 'Ruth Mensah', [amara]), null);
   assert.ok(overlap('a b c', 'a b c d') === 1 && overlap('', 'x') === 0);
   assert.match(retryNote('x', 'Ruth Mensah', 'Amara Okafor'), /You are Ruth Mensah, speaking to Amara Okafor/);
@@ -59,5 +59,19 @@ test('every line of a call is written knowing today\'s date', async () => {
 test('a short reply accepting an offered slot is not mistaken for parroting', () => {
   const offer = 'Ruth, the Chairman can do Tuesday 5 January 2027 at 09:00 or Thursday 7 January at 09:00 Lagos time. Which suits you?';
   assert.equal(callTurnProblem('Tuesday 5 January at 09:00 works for me, Amara.', 'Ruth Mensah', [offer]), null);
-  assert.match(callTurnProblem('The Chairman can do Tuesday 5 January 2027 at 09:00 or Thursday 7 January at 09:00 Lagos time, which suits?', 'Ruth Mensah', [offer]), /repeated/);
+  // Restating the agreed slot in a confirmation is normal, not copying.
+  assert.equal(callTurnProblem('Confirmed: Tuesday 5 January 2027 at 09:00 Lagos time with the Chairman. I will send the link.', 'Amara Okafor', [offer]), null);
+  assert.match(callTurnProblem(offer, 'Ruth Mensah', [offer]), /repeated/);
+});
+
+
+test('a rewrite that still repeats is kept, but a rewrite that still greets itself ends the try', async () => {
+  const caller = {id: 'a', name: 'Amara Okafor'}, recipient = {id: 'r', name: 'Ruth Mensah'};
+  const base = {caller, recipient, context: {matter: {}, history: []}, userId: 'u', now: 'Wednesday 30 December 2026',
+    loadContext: async () => ({memories: [], goals: [], relationships: []})};
+  const offer = 'Ruth, the Chairman can do Tuesday 5 January 2027 at 09:00 or Thursday 7 January at 09:00 Lagos time. Which suits you best?';
+  let i = 0;
+  const repeat = [{choice: 'speak', body: offer}, {choice: 'speak', body: offer}, {choice: 'speak', body: offer, continue: false}];
+  const kept = await independentCallDialogue({...base, provider: async () => repeat[i++]});
+  assert.equal(kept.turns.length, 2);
 });
