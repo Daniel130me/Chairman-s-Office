@@ -55,3 +55,9 @@ test('every line of a call is written knowing today\'s date', async () => {
     provider: async (system, input) => { seen.push([system, JSON.parse(input).now]); return {choice: 'speak', body: 'Line ' + seen.length + ' about something new', continue: false}; }});
   assert.ok(seen.length >= 2 && seen.every(([system, now]) => now === 'Wednesday 30 December 2026, 23:15' && /must be after it/.test(system)));
 });
+
+test('a short reply accepting an offered slot is not mistaken for parroting', () => {
+  const offer = 'Ruth, the Chairman can do Tuesday 5 January 2027 at 09:00 or Thursday 7 January at 09:00 Lagos time. Which suits you?';
+  assert.equal(callTurnProblem('Tuesday 5 January at 09:00 works for me, Amara.', 'Ruth Mensah', [offer]), null);
+  assert.match(callTurnProblem('The Chairman can do Tuesday 5 January 2027 at 09:00 or Thursday 7 January at 09:00 Lagos time, which suits?', 'Ruth Mensah', [offer]), /repeated/);
+});
