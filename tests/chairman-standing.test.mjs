@@ -82,3 +82,10 @@ test('missed calls are not held against the Chairman while calls are unreliable;
   assert.ok(drives.includes("(i.status='declined' OR (i.status='missed' AND $3::boolean))"));
   assert.ok(drives.includes('[userId, world.id, MISSED_CALLS_COUNT]'));
 });
+
+test('moods are recounted at night too; only acting on them waits for daytime', () => {
+  const drives = readFileSync('lib/character-drives.mjs', 'utf8');
+  assert.ok(!drives.includes('if (isWorldNight({timezone: world.timezone, settings})) return 0;'));
+  assert.ok(drives.indexOf('await saveDrives(') < drives.indexOf('if (night) continue;'));
+  assert.ok(drives.indexOf('if (night) continue;') < drives.indexOf('chooseAction({drives'));
+});
