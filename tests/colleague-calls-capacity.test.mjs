@@ -75,3 +75,23 @@ test('a rewrite that still repeats is kept, but a rewrite that still greets itse
   const kept = await independentCallDialogue({...base, provider: async () => repeat[i++]});
   assert.equal(kept.turns.length, 2);
 });
+
+test('a call line with a past date, or a weekday that does not fit its date, is caught', async () => {
+  const {dateProblem, explicitDates, PAST_DATE, WRONG_WEEKDAY} = await import('../lib/call-turn-rules.mjs');
+  const today = new Date('2026-12-30T22:00:00Z');
+  assert.equal(dateProblem('Tuesday, 12 Dec 2026, 09:00-09:30', today), PAST_DATE);
+  assert.equal(dateProblem('Monday 5 Jan 2027', today), WRONG_WEEKDAY);
+  assert.equal(dateProblem('Tuesday 5 January 2027 at 09:00 or Thursday, January 7, 2027', today), null);
+  assert.equal(dateProblem('today, 30 December 2026, works', today), null);
+  assert.equal(dateProblem('next Tuesday morning', today), null);       // no year: nothing to judge
+  assert.deepEqual(explicitDates('31 Feb 2027'), []);                  // not a real date
+  assert.equal(callTurnProblem('Tuesday, 12 Dec 2026 at 09:00 works.', 'Ruth Mensah', [], today), PAST_DATE);
+});
+
+test('a rewrite that still names a past date ends the try', async () => {
+  const caller = {id: 'a', name: 'Amara Okafor'}, recipient = {id: 'r', name: 'Ruth Mensah'};
+  let i = 0;
+  const lines = [{choice: 'speak', body: 'Ruth, would Tuesday 12 Dec 2026 at 09:00 suit?'}, {choice: 'speak', body: 'Ruth, how about Tuesday 12 Dec 2026?'}];
+  assert.equal(await independentCallDialogue({caller, recipient, context: {matter: {}, history: []}, userId: 'u', now: 'Wednesday 30 December 2026',
+    loadContext: async () => ({memories: [], goals: [], relationships: []}), provider: async () => lines[i++]}), null);
+});
