@@ -89,3 +89,9 @@ test('the lock screen lists unread messages and emails, one per person, newest f
   assert.equal(list[0].target.page, 'conversation');
   assert.equal(list[0].target.detail.id, 'a');
 });
+
+test('a finished task names who finished what; a contract keeps its own name', () => {
+  assert.deepEqual(pushNotification({kind: 'task-completed', title: 'Payroll report · 2026-11', body: 'An evidence-backed report was filed in Documents.', contact_name: 'Daniel Mercer'}),
+    {title: 'Daniel Mercer', body: 'Finished: Payroll report · 2026-11', target: 'activity'});
+  assert.equal(pushNotification({kind: 'contract-drafted', title: 'Facilities Audit', body: 'Northstar accepted in principle.', contact_name: 'Nadia Mensah'}).title, 'Facilities Audit');
+});
