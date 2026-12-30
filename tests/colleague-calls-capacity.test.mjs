@@ -95,3 +95,12 @@ test('a rewrite that still names a past date ends the try', async () => {
   assert.equal(await independentCallDialogue({caller, recipient, context: {matter: {}, history: []}, userId: 'u', now: 'Wednesday 30 December 2026',
     loadContext: async () => ({memories: [], goals: [], relationships: []}), provider: async () => lines[i++]}), null);
 });
+
+test('a call report keeps "I" capitalised mid-sentence', async () => {
+  const {colleagueCallReportText} = await import('../lib/human-voice.mjs');
+  const text = colleagueCallReportText({recipientName: 'Ruth', outcome: 'completed', recipientLastWords: 'Tuesday works.',
+    meeting: {requested: true, issue: 'I have their available times, you just need to pick one'}});
+  assert.match(text, /yet: I have their available times/);
+  const other = colleagueCallReportText({recipientName: 'Ruth', outcome: 'missed', meeting: {requested: true, issue: 'We didn’t actually speak'}});
+  assert.match(other, /yet: we didn’t actually speak/);
+});
