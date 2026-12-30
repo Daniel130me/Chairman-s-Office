@@ -119,7 +119,7 @@ test('real-world intelligence refresh is connected to the durable world engine a
  assert.match(engine,/refreshRealWorldSignals/);assert.match(engine,/real-world-intelligence/);
  assert.match(world,/realWorldSignalSnapshot/);assert.match(world,/realWorldSignals/);
  assert.match(routes,/intelligence\/refresh/);assert.match(routes,/realWorldRefreshWorkflow/);
- assert.match(activation,/ENGINE_REVISION=79/);
+ assert.match(activation,/MANUAL_REVISION=79/);assert.match(activation,/ENGINE_REVISION=engineRevision\(process\.env\.ENGINE_BUILD_REVISION\)/);
 });
 
 test('calendar proposals and colleague delegation are persistent across messages, voice, phone and Activity',()=>{
@@ -149,4 +149,14 @@ test('push and external decision intelligence are wired into production paths',(
  assert.match(news,/parseGoogleNewsRss/);
  assert.match(context,/REAL_WORLD_DECISION_RULES/);
  assert.match(autonomous,/syncMeetingProposals/);
+});
+
+test('every build stamps its own engine revision, so engine changes never stay on old code', async () => {
+  const {engineRevision} = await import('../lib/engine-activation.mjs');
+  assert.equal(engineRevision('1798627000'), 1798627000);
+  assert.equal(engineRevision(undefined), 79);
+  assert.equal(engineRevision('not a number'), 79);
+  assert.equal(engineRevision('12'), 79);            // never below the floor
+  assert.equal(engineRevision('99999999999'), 79);   // never beyond the integer column
+  assert.match(readFileSync('next.config.mjs', 'utf8'), /ENGINE_BUILD_REVISION:engineBuildRevision/);
 });
