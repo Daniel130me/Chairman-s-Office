@@ -70,7 +70,7 @@ test('incoming call invitations become phone notifications named after the calle
     [{id: 'i1', contact_id: 'c1', subject: 'Incoming call', preview: 'About Kano', due_at: minutesAgo(2)}, {id: 'i2', contact_id: 'gone'}]
   );
   assert.equal(notifications.length, 2);
-  assert.deepEqual(notifications[0], {id: 'invite-i1', app: 'phone', title: 'Amara Okafor', body: 'About Kano', at: minutesAgo(2), target: {page: 'phone'}});
+  assert.deepEqual(notifications[0], {id: 'invite-i1', app: 'phone', title: 'Amara Okafor', body: 'Incoming call · About Kano', at: minutesAgo(2), target: {page: 'phone'}});
   assert.equal(notifications[1].title, 'Incoming call');
 });
 

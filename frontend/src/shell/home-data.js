@@ -115,23 +115,65 @@ export function wealthSummary(world = {}) {
   return { netWorth, companyCash, companyStakes: equity };
 }
 
+/** Unread messages older than this drop off the lock screen (they stay in Messages). */
+const NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Most notifications the lock screen and shade list at once. */
+const MAX_NOTIFICATIONS = 12;
+
+/** "Incoming call · About Kano": what the call is about, never "Incoming call" twice. */
+export function callLine(invite) {
+  const about = [invite?.preview, invite?.subject]
+    .map(v => String(v || '').replace(/\s+/g, ' ').trim())
+    .find(v => v && v.toLowerCase() !== 'incoming call');
+  return 'Incoming call' + (about ? ' · ' + about : '');
+}
+
+/** One unread message or email as a phone shows it: sender on top, their words or subject below. */
+function messageNotification(message, contact) {
+  const email = message.channel === 'email';
+  const voicemail = message.channel === 'voicemail';
+  const words = String((email ? message.subject : message.body) || '').replace(/\s+/g, ' ').trim();
+  return {
+    id: 'message-' + message.id,
+    app: email ? 'mail' : 'messages',
+    title: contact?.name || 'Unknown sender',
+    body: (voicemail ? 'Voicemail: ' : '') + (words || (email ? 'New email' : 'New message')),
+    at: message.created_at || null,
+    // A text opens that conversation, as on a phone; mail opens the inbox.
+    target: !email && contact ? { page: 'conversation', detail: contact } : { page: email ? 'mail' : 'messages' }
+  };
+}
+
 /**
- * Notifications shown on the lock screen and in the pull-down shade.
- * Today these are incoming call invitations; later sources plug in here.
+ * Notifications shown on the lock screen and in the pull-down shade, newest first:
+ * incoming calls, then unread messages and emails from the last day, one per person
+ * per app (their latest), like a normal phone groups a conversation.
  */
-export function phoneNotifications(world = {}, pendingInvites = []) {
+export function phoneNotifications(world = {}, pendingInvites = [], now = Date.now()) {
   const contacts = new Map(list(world.contacts).map(c => [c.id, c]));
-  return list(pendingInvites).map(invite => {
+  const calls = list(pendingInvites).map(invite => {
     const contact = contacts.get(invite.contact_id);
     return {
       id: 'invite-' + invite.id,
       app: 'phone',
       title: contact?.name || invite.subject || 'Incoming call',
-      body: invite.preview || invite.subject || '',
+      body: callLine(invite),
       at: invite.due_at || invite.created_at || null,
       target: { page: 'phone' }
     };
   });
+  const latest = new Map();
+  for (const m of list(world.messages)) {
+    if (m.direction !== 'incoming' || m.read_at) continue;
+    const at = toTime(m.created_at);
+    if (at === null || now - at > NOTIFICATION_WINDOW_MS) continue;
+    const key = (m.channel === 'email' ? 'mail:' : 'messages:') + m.contact_id;
+    if (!latest.has(key) || toTime(latest.get(key).created_at) < at) latest.set(key, m);
+  }
+  const messages = [...latest.values()]
+    .sort((a, b) => toTime(b.created_at) - toTime(a.created_at))
+    .map(m => messageNotification(m, contacts.get(m.contact_id)));
+  return [...calls, ...messages].slice(0, MAX_NOTIFICATIONS);
 }
 
 /** Moves an app to the front of the recent-apps list without duplicates. */

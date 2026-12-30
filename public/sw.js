@@ -1,4 +1,4 @@
-const CACHE='chairmans-office-v8';
+const CACHE='chairmans-office-v9';
 const PUBLIC_SHELL=['/offline.html','/icon-192.png','/icon-512.png','/apple-touch-icon.png','/manifest.webmanifest'];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const safeId=value=>typeof value==='string'&&UUID.test(value)?value:null;
@@ -28,10 +28,14 @@ self.addEventListener('push',event=>{
  const inviteId=safeId(data.inviteId),eventId=safeId(data.eventId),target=safeTarget(data.target);
  const expiresAt=Number.isFinite(data.expiresAt)?data.expiresAt:null;
  const expired=!!inviteId&&(!expiresAt||Date.now()>=expiresAt);
- // User-visible push is required by browsers; expired calls become generic activity notices.
- const title=inviteId&&!expired?'Incoming executive call':"Chairman's Office";
- const body=inviteId&&!expired?'Incoming business call. Open your office to answer.':expired?'A call invitation expired. Check your activity.':'Your office has an update. Open the app to review it.';
- event.waitUntil(self.registration.showNotification(title,{body,icon:'/icon-192.png',badge:'/icon-192.png',tag:inviteId||eventId||'executive',renotify:!!inviteId&&!expired,requireInteraction:!!inviteId&&!expired,silent:false,...(inviteId&&!expired?{vibrate:[300,150,300,150,500]}:{}),actions:[{action:'open',title:inviteId&&!expired?'Open to answer':'View update'}],data:{inviteId:expired?null:inviteId,eventId,target:expired?'activity':target,expiresAt}}));
+ // Like a normal phone: who it is from on top, what they said underneath. The server
+ // sends both (lib/event-notifications.mjs, lib/push-rules.mjs); the fixed wording is
+ // only for an older server or an empty payload. A call that expired reads as missed.
+ const text=(value,max)=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,max):'';
+ const sentTitle=text(data.title,80),sentBody=text(data.body,200);
+ const title=sentTitle||(inviteId?'Incoming call':"Chairman's Office");
+ const body=expired?'Missed call':sentBody||(inviteId?'Incoming call':'Open your office to see what has arrived.');
+ event.waitUntil(self.registration.showNotification(title,{body,icon:'/icon-192.png',badge:'/icon-192.png',tag:inviteId||eventId||'executive',renotify:!!inviteId&&!expired,requireInteraction:!!inviteId&&!expired,silent:false,...(inviteId&&!expired?{vibrate:[300,150,300,150,500]}:{}),actions:[{action:'open',title:inviteId&&!expired?'Answer':'Open'}],data:{inviteId:expired?null:inviteId,eventId,target:expired?'activity':target,expiresAt}}));
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();const data=event.notification.data||{},rawInvite=safeId(data.inviteId),expired=!!rawInvite&&(!Number.isFinite(data.expiresAt)||Date.now()>=data.expiresAt),inviteId=expired?null:rawInvite,eventId=safeId(data.eventId),target=expired?'activity':safeTarget(data.target);
