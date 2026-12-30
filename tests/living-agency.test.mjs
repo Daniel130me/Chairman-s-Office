@@ -16,7 +16,7 @@ test('call speakers receive distinct private context and may decline',async()=>{
  const caller={id:'a',name:'Alice'},recipient={id:'b',name:'Bob'},context={reason:'Review',history:[],matter:{title:'Review'}};
  const loadContext=async(u,id)=>({psychology:{privateMarker:id+'-private'},memories:[],goals:[],relationships:[]});
  const outputs=[];
- const result=await independentCallDialogue({caller,recipient,context,userId:'test',externalContext:{},loadContext,provider:async(system,input)=>{
+ const result=await independentCallDialogue({caller,recipient,context,userId:'test',externalContext:{},loadContext,now:'Wednesday 30 December 2026, 23:15',provider:async(system,input)=>{
   const x=JSON.parse(input);outputs.push(x);
   assert.equal(x.ownPsychology.privateMarker,(x.speaker.name==='Alice'?'a':'b')+'-private');
   assert.ok(!input.includes(x.speaker.name==='Alice'?'b-private':'a-private'));
@@ -24,7 +24,7 @@ test('call speakers receive distinct private context and may decline',async()=>{
   return {choice:'speak',body:x.speaker.name==='Alice'?'Review the issue.':'I disagree with that proposal.',continue:false};
  }});
  assert.equal(result.outcome,'completed');assert.equal(outputs.length,2);assert.equal(result.turns[1].body,'I disagree with that proposal.');
- const declined=await independentCallDialogue({caller,recipient,context,userId:'test',externalContext:{},loadContext,provider:async(s,i)=>JSON.parse(i).speaker.name==='Bob'?{choice:'decline'}:{choice:'speak',body:'Request discussion'}});
+ const declined=await independentCallDialogue({caller,recipient,context,userId:'test',externalContext:{},loadContext,now:'Wednesday 30 December 2026, 23:15',provider:async(s,i)=>JSON.parse(i).speaker.name==='Bob'?{choice:'decline'}:{choice:'speak',body:'Request discussion'}});
  assert.deepEqual(declined,{outcome:'declined',turns:[]});
 });
 test('timeline retains deliberate inaction and consequences',()=>{

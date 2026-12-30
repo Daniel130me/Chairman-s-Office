@@ -38,10 +38,20 @@ test('a bad line is rewritten once; a second bad line abandons the try', async (
     {choice: 'speak', body: 'Hello Amara, Thursday at ten suits me.', continue: false}
   ];
   let i = 0;
-  const ok = await independentCallDialogue({caller, recipient, context, userId: 'u', loadContext, provider: async () => replies[i++]});
+  const ok = await independentCallDialogue({caller, recipient, context, userId: 'u', loadContext, now: 'Wednesday 30 December 2026, 23:15', provider: async () => replies[i++]});
   assert.deepEqual(ok.turns.map(t => t.speaker), ['caller', 'recipient']);
   assert.match(ok.turns[1].body, /Thursday at ten/);
   let j = 0;
   const bad = [{choice: 'speak', body: 'Hello Ruth, Tuesday?'}, {choice: 'speak', body: 'Hi Ruth, yes.'}, {choice: 'speak', body: 'Hi Ruth, yes please.'}];
-  assert.equal(await independentCallDialogue({caller, recipient, context, userId: 'u', loadContext, provider: async () => bad[j++]}), null);
+  assert.equal(await independentCallDialogue({caller, recipient, context, userId: 'u', loadContext, now: 'Wednesday 30 December 2026, 23:15', provider: async () => bad[j++]}), null);
+});
+
+
+test('every line of a call is written knowing today\'s date', async () => {
+  const seen = [];
+  const caller = {id: 'a', name: 'Amara Okafor'}, recipient = {id: 'r', name: 'Ruth Mensah'};
+  await independentCallDialogue({caller, recipient, context: {matter: {}, history: []}, userId: 'u', now: 'Wednesday 30 December 2026, 23:15',
+    loadContext: async () => ({memories: [], goals: [], relationships: []}),
+    provider: async (system, input) => { seen.push([system, JSON.parse(input).now]); return {choice: 'speak', body: 'Line ' + seen.length + ' about something new', continue: false}; }});
+  assert.ok(seen.length >= 2 && seen.every(([system, now]) => now === 'Wednesday 30 December 2026, 23:15' && /must be after it/.test(system)));
 });
