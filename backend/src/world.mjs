@@ -1,4 +1,5 @@
 "use step";
+import {meetingBriefingEntry,MEETING_RECORD_RULE,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS} from '../../lib/meeting-briefing.mjs';
 import {mergeTranscript} from '../../lib/executive-experience-rules.mjs';
 import {localWhen,presentMoment,PRESENT_MOMENT_RULE} from '../../lib/present-moment.mjs';
 
@@ -117,8 +118,9 @@ const evidence=(value,limit)=>{const text=JSON.stringify(value??null);return lim
 const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:4500};
 
 // Lean text-reply briefing sizes (see lib/briefing-relevance.mjs).
-// Booked meetings with guest names; ten guests fit comfortably.
-const MEETINGS_PROMPT_CHARS=1200;
+// Meetings with guests, who has spoken and any minutes. Accuracy over tokens: room for
+// two meetings of ten people with their minutes.
+const MEETINGS_PROMPT_CHARS=2400;
 // How many of the largest sections the size log names.
 const BRIEFING_LOG_SECTIONS=6;
 const LEAN_NEWS_LIMIT=4,LEAN_GOAL_LIMIT=2,LEAN_HISTORY_CHARS=2000,LEAN_PSYCHOLOGY_CHARS=900;
@@ -160,11 +162,17 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
       :sql('SELECT title,created_at FROM documents WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 3',[user.id,contact.id]),
     // Boardroom meetings this person is invited to: booked, so they can talk about them.
     // With the guests' names, so "who is coming?" has a real answer.
-    sql(`SELECT m.title,m.start_at,
+    // With what actually happened (lib/meeting-briefing.mjs): who has spoken, and whether
+    // it was concluded, for MEETING_BRIEFING_DAYS after it starts.
+    sql(`SELECT m.title,m.start_at,m.status,left(m.minutes,$3) AS minutes,
            (SELECT array_agg(c.name ORDER BY c.name) FROM contacts c
-             WHERE c.user_id=m.user_id AND m.attendees ? c.id::text) AS guests
-         FROM meetings m WHERE m.user_id=$1 AND m.attendees ? $2::text AND m.status<>'concluded'
-           AND m.start_at>now()-interval '2 hours' ORDER BY m.start_at LIMIT 5`,[user.id,contact.id])
+             WHERE c.user_id=m.user_id AND m.attendees ? c.id::text) AS guests,
+           (SELECT array_agg(DISTINCT c.name) FROM meeting_turns t JOIN contacts c ON c.id=t.contact_id
+             WHERE t.meeting_id=m.id AND t.user_id=m.user_id) AS spoke,
+           (SELECT count(*) FROM meeting_turns t WHERE t.meeting_id=m.id AND t.user_id=m.user_id AND t.contact_id IS NULL) AS chairman_turns
+         FROM meetings m WHERE m.user_id=$1 AND m.attendees ? $2::text
+           AND m.start_at>now()-($4::int*interval '1 day') ORDER BY m.start_at LIMIT 5`,
+      [user.id,contact.id,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS])
   ]);
   const intelligence=await characterContext(user.id,contact.id,externalContext||{});
   const memories=lean?relevantMemories(intelligence.memories,focus,meeting?MEETING_MEMORY_LIMIT:undefined):intelligence.memories;
@@ -188,7 +196,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     externalContext?'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter fictional ledgers without a recorded action.':'',
     handoffs,
     standingOrdersText(intelligence.standingOrders),
-    upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (booked, authoritative; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>({title:m.title,when:localWhen(m.start_at,world.timezone),guests:m.guests||[]})),MEETINGS_PROMPT_CHARS)+'.':'',
+    upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (authoritative record; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>meetingBriefingEntry(m,world.timezone)),MEETINGS_PROMPT_CHARS)+'. '+MEETING_RECORD_RULE:'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
     // Without the present moment, relative words written earlier ("tomorrow") are repeated
     // as if still true. Every briefing states it, in the world's own timezone.

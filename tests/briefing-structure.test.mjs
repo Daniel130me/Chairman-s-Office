@@ -7,7 +7,8 @@ const conversation = readFileSync('frontend/src/apps/messages/Conversation.jsx',
 
 test('booked meetings in a briefing carry the guests by name', () => {
   assert.match(world, /array_agg\(c\.name ORDER BY c\.name\)/);
-  assert.match(world, /guests:m\.guests\|\|\[\]/);
+  // Guests now travel inside the meeting record (lib/meeting-briefing.mjs).
+  assert.match(world, /meetingBriefingEntry\(m,world\.timezone\)/);
 });
 
 test('the briefing size log names sizes and positions only, never content', () => {
