@@ -3,7 +3,7 @@ import RichText from '../../RichText.jsx';
 import { ArrowUpRight, RefreshCw, Globe2 } from 'lucide-react';
 import { api, shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
-import { scoreWord, LEVEL_WORDS } from '../../ui/format.js';
+import { scoreWord, standingChange, LEVEL_WORDS } from '../../ui/format.js';
 export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
   const [refreshing, setRefreshing] = useState(false);
   const percentFromBps = value =>
@@ -104,17 +104,15 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
       </div>
       <div className="content-section">
         <h3>Relationship developments</h3>
-        {(state.relationshipOutcomes || []).map(r => (
-          <div className="detail-section" key={r.id}>
-            <b>{r.contact_name}</b>
-            <RichText text={r.reason} />
-            <p>
-              Trust {scoreWord(r.before_state.trust).toLowerCase()} → {scoreWord(r.after_state.trust).toLowerCase()}{' '}
-              · Tension {scoreWord(r.before_state.tension, LEVEL_WORDS).toLowerCase()} →{' '}
-              {scoreWord(r.after_state.tension, LEVEL_WORDS).toLowerCase()}
-            </p>
-          </div>
-        ))}
+        {(state.relationshipOutcomes || [])
+          .filter(r => standingChange(r.before_state, r.after_state))
+          .map(r => (
+            <div className="detail-section" key={r.id}>
+              <b>{r.contact_name}</b>
+              <RichText text={r.reason} />
+              <p>{standingChange(r.before_state, r.after_state)}</p>
+            </div>
+          ))}
       </div>
       <div className="content-section">
         <h3>Independent stakeholder outreach</h3>

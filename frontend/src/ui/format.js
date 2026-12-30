@@ -21,6 +21,34 @@ export const LEVEL_WORDS=Object.freeze([         // a personal trait such as amb
   {min:20,word:'Low'},
   {min:0,word:'Very low'}
 ]);
+export const MOOD_WORDS=Object.freeze([          // an employee's frustration, from their live drives
+  {min:65,word:'Frustrated'},
+  {min:45,word:'Uneasy'},
+  {min:25,word:'Settled'},
+  {min:0,word:'Content'}
+]);
+
+/** The standing figures a change can move, as the card names them. */
+const STANDING_NAMES=Object.freeze({trust:'trust',respect:'respect',loyalty:'loyalty',reputation:'reputation',tension:'tension'});
+
+/**
+ * One line saying which figures a standing change moved, never numbers:
+ * "Trust and loyalty fell · tension rose". Empty when nothing changed.
+ */
+export function standingChange(before={},after={}){
+  const rose=[],fell=[];
+  for(const key of Object.keys(STANDING_NAMES)){
+    const diff=(Number(after?.[key])||0)-(Number(before?.[key])||0);
+    if(diff>0)rose.push(STANDING_NAMES[key]);else if(diff<0)fell.push(STANDING_NAMES[key]);
+  }
+  const list=words=>words.length>1?words.slice(0,-1).join(', ')+' and '+words[words.length-1]:words[0];
+  const parts=[];
+  if(fell.length)parts.push(list(fell)+' fell');
+  if(rose.length)parts.push(list(rose)+' rose');
+  const line=parts.join(' · ');
+  return line?line[0].toUpperCase()+line.slice(1):'';
+}
+
 export function scoreWord(score,bands=STANDING_WORDS){
   const value=Number(score);
   if(score===null||score===undefined||score===''||!Number.isFinite(value))return 'Not yet clear';

@@ -7,7 +7,7 @@ import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
 import { Primary } from '../../ui/Primary.jsx';
-import { scoreWord, STANDING_WORDS, LEVEL_WORDS } from '../../ui/format.js';
+import { scoreWord, standingChange, STANDING_WORDS, LEVEL_WORDS, MOOD_WORDS } from '../../ui/format.js';
 
 /** What the contact card says about how a person stands with the Chairman (stored as 0-100). */
 const STANDING_ROWS = [
@@ -17,6 +17,8 @@ const STANDING_ROWS = [
   ['Reputation', 'reputation', STANDING_WORDS],
   ['Ambition', 'ambition', LEVEL_WORDS],
 ];
+/** Standing changes shown on the card, most recent first. */
+const RECENT_CHANGES = 3;
 export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
   const [edit, setEdit] = useState(false),
     [voice, setVoice] = useState(c.voice_id || ''),
@@ -63,11 +65,24 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
             <b>{scoreWord(c[key], words)}</b>
           </div>
         ))}
+        {c.mood_frustration != null && (
+          <div className="fact-row">
+            <span>Mood</span>
+            <b>{scoreWord(c.mood_frustration, MOOD_WORDS)}</b>
+          </div>
+        )}
+        {c.mood_stress != null && (
+          <div className="fact-row">
+            <span>Pressure</span>
+            <b>{scoreWord(c.mood_stress, LEVEL_WORDS)}</b>
+          </div>
+        )}
         <div className="fact-row">
           <span>Last contact</span>
-          <b>{shortDate(c.last_contact_at) || 'Not yet'}</b>
+          <b>{shortDate(c.chairman_last_contact_at) || 'Not yet'}</b>
         </div>
       </div>
+      <StandingReasons c={c} />
       <div className="detail-section">
         <h3>What drives them</h3>
         <RichText text={c.agenda} />
@@ -99,5 +114,33 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Why the figures above are where they are: the live causes and the latest changes. */
+function StandingReasons({ c }) {
+  const causes = Array.isArray(c.mood_causes) ? c.mood_causes : [];
+  // The server sends each person's latest changes (backend/src/world.mjs, CONTACT_STANDING_SQL).
+  const changes = (Array.isArray(c.standing_changes) ? c.standing_changes : [])
+    .map(r => ({ ...r, line: standingChange(r.before_state, r.after_state) }))
+    .filter(r => r.line)
+    .slice(0, RECENT_CHANGES);
+  if (!causes.length && !changes.length) return null;
+  return (
+    <div className="detail-section">
+      <h3>Recent changes</h3>
+      {changes.map(r => (
+        <div className="fact-row" key={r.id}>
+          <span>
+            {r.reason}
+            {r.at ? ' · ' + shortDate(r.at) : ''}
+          </span>
+          <b>{r.line}</b>
+        </div>
+      ))}
+      {causes.length > 0 && (
+        <p className="subtle">On their mind: {causes.join('; ')}.</p>
+      )}
+    </div>
   );
 }
