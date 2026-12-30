@@ -99,6 +99,12 @@ export function Intelligence({ state, onBack, onOpen, onChange, notify }) {
               {scoreWord(o.competitive_pressure, LEVEL_WORDS).toLowerCase()}
             </p>
             <RichText text={o.strategy} />
+            {o.latest_move?.title && (
+              <p className="subtle">
+                Latest move: {o.latest_move.title}
+                {o.latest_move.at ? ' · ' + new Date(o.latest_move.at).toLocaleDateString() : ''}
+              </p>
+            )}
           </div>
         ))}
       </div>
