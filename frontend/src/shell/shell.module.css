@@ -71,15 +71,6 @@
 .navigationOnWallpaper{background:transparent;color:var(--text-on-dark)}
 .navigationOnApp{background:var(--app-toolbar);color:var(--app-ink-2)}
 .navButton{width:33%;height:var(--navigation-bar-height);display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:inherit;cursor:pointer}
-/* Real phones: a slim gesture handle in place of the buttons (see NavigationBar.jsx). */
-.gestureBar{position:relative;flex-shrink:0;height:calc(var(--gesture-bar-height) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
-.gestureHandle{height:100%;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
-.gesturePill{width:var(--gesture-pill-width);height:4px;border-radius:2px;background:currentColor;opacity:.55}
-/* The three buttons, out of sight unless a keyboard is on one of them. */
-.gestureButtons{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.gestureBar:focus-within{height:auto}
-.gestureBar:focus-within .gestureHandle{display:none}
-.gestureBar:focus-within .gestureButtons{position:static;width:auto;height:auto;overflow:visible;clip:auto;display:flex;justify-content:space-around}
 .homeGlyph{width:18px;height:18px;border:2px solid currentColor;border-radius:6px;box-sizing:border-box}
 
 /* ---- Pull-down shade ---- */

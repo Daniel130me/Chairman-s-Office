@@ -73,7 +73,7 @@ import {
 } from './shell/home-data.js';
 import shellStyles from './shell/shell.module.css';
 import { useDeviceStatus } from './shell/useDeviceStatus.js';
-import { useSystemBars } from './shell/useSystemBars.js';
+import { useDrawnStatusBar } from './shell/useDrawnStatusBar.js';
 import { useSystemBack } from './shell/useSystemBack.js';
 import { SheetHost } from './ui/sheet/SheetHost.jsx';
 import { themeClass } from './theme/theme.js';
@@ -119,7 +119,7 @@ function App({}) {
     [showRecents, setShowRecents] = useState(false),
     [quietSaving, setQuietSaving] = useState(false);
   const device = useDeviceStatus(),
-    systemBars = useSystemBars(),
+    drawnStatusBar = useDrawnStatusBar(),
     sheet = useSheetController();
   const vapiRef = useRef(null),
     transcriptRef = useRef([]),
@@ -970,11 +970,11 @@ function App({}) {
         <div
           className={
             'phone-screen' +
-            (systemBars.drawStatusBar ? '' : ' system-status-bar') +
+            (drawnStatusBar ? '' : ' system-status-bar') +
             (onWallpaper ? ' ' + shellStyles.wallpaper : '')
           }
         >
-          {systemBars.drawStatusBar && (
+          {drawnStatusBar && (
             <StatusBar
               time={hour}
               network={device.network}
@@ -1305,7 +1305,6 @@ function App({}) {
                 </div>
               )}
               <NavigationBar
-                gestures={!systemBars.drawNavigationButtons}
                 onWallpaper={onWallpaper}
                 onRecents={() => {
                   setDrawer(false);

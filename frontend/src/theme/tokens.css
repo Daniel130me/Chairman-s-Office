@@ -62,8 +62,6 @@
   --avatar-row:44px;
   --status-bar-height:36px;
   --navigation-bar-height:48px;
-  --gesture-bar-height:28px; /* real phones: the gesture handle strip */
-  --gesture-pill-width:108px;
 
   /* Motion */
   --ease-standard:cubic-bezier(.2,0,0,1);

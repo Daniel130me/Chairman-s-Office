@@ -35,7 +35,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    ========================================================================= */
 .phone-environment{position:relative;min-height:100dvh;background:#111829;display:flex;justify-content:center;align-items:center;overflow:hidden;color:var(--app-ink)}
 .phone-screen{position:relative;display:flex;flex-direction:column;width:min(100vw,470px);height:min(100dvh,940px);min-height:580px;overflow:hidden;background:var(--app-bg);box-shadow:0 25px 90px #0008}
-/* On a real phone its own status bar is showing (see useSystemBars): keep content below it. */
+/* On a real phone its own status bar is showing (see useDrawnStatusBar): keep content below it. */
 .phone-screen.system-status-bar{padding-top:env(safe-area-inset-top,0px)}
 .app-surface{flex:1;min-height:0;overflow-y:auto;background:var(--app-bg);color:var(--app-ink);font-size:var(--text-base);line-height:var(--leading-body);scrollbar-width:none;padding-bottom:var(--space-6)}
 .app-surface::-webkit-scrollbar{display:none}
@@ -669,7 +669,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .phone-environment *{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition:none!important}
 }
 
-/* Desktop: show the phone as a device. Keep the width in step with shell/useSystemBars.js. */
+/* Desktop: show the phone as a device. Keep the width in step with shell/useDrawnStatusBar.js. */
 @media (min-width:650px){
   .phone-environment{padding:30px}
   .phone-screen{border:8px solid #151b2b;border-radius:43px;outline:2px solid #576075;box-shadow:0 18px 60px rgba(0,0,0,.7)}

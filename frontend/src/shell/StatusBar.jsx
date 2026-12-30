@@ -19,7 +19,7 @@ function BatteryIcon({level,charging}){
 }
 
 /**
- * The phone's status bar, drawn only where the real one is hidden (see useSystemBars).
+ * The phone's status bar, drawn only where the real one is hidden (see useDrawnStatusBar).
  * Time, network and battery come from the device; nothing here is invented.
  * Tapping it opens the notification shade, as pulling down does on a phone.
  */
