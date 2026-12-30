@@ -71,3 +71,14 @@ test('each source is counted once: replies and voicemail notes are not "ignored"
   assert.ok(src.includes("o.created_at BETWEEN m.created_at-interval '24 hours'"));
   assert.ok(src.includes('FOR UPDATE'));
 });
+
+test('missed calls are not held against the Chairman while calls are unreliable; declined calls still are', async () => {
+  const {MISSED_CALLS_COUNT} = await import('../lib/call-reliability.mjs');
+  assert.equal(MISSED_CALLS_COUNT, false);
+  const standing = readFileSync('lib/chairman-standing.mjs', 'utf8');
+  assert.ok(standing.includes("(i.status='declined' OR (i.status='missed' AND $6::boolean))"));
+  assert.ok(standing.includes('EVENTS_PER_PASS, MISSED_CALLS_COUNT]'));
+  const drives = readFileSync('lib/character-drives.mjs', 'utf8');
+  assert.ok(drives.includes("(i.status='declined' OR (i.status='missed' AND $3::boolean))"));
+  assert.ok(drives.includes('[userId, world.id, MISSED_CALLS_COUNT]'));
+});
