@@ -15,7 +15,7 @@ test('a call the Chairman asked for is routed like his calls: Groq first, Cloudf
 test('waiting for AI capacity gives the try back, for a limited time', () => {
   assert.equal(CAPACITY_PATIENCE_HOURS, 24);
   assert.ok(src.includes("error.code==='AUTONOMY_LIMIT'||waitingForCapacity(call)"));
-  assert.ok(src.includes('backgroundWaitingForCapacity(now)&&now-Date.parse(call.started_at)<CAPACITY_PATIENCE_HOURS*3600_000'));
+  assert.ok(src.includes('backgroundWaitingForCapacity(now)&&now-Date.parse(call.due_at||call.started_at)<CAPACITY_PATIENCE_HOURS*3600_000'));
 });
 
 
