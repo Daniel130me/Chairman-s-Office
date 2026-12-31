@@ -29,3 +29,31 @@ test('stakeholders see their own dealings with his people, and are told not to f
   assert.ok(src.includes("sensitivity<>'restricted'"));
   assert.match(STAKEHOLDER_CONTEXT_RULES, /never thank him for reaching out/);
 });
+
+test('a stakeholder must greet the Chairman by his own name or a title', async () => {
+  const {greetedName, greetsSomeoneElse} = await import('../lib/stakeholder-context.mjs');
+  assert.equal(greetedName('Hi Samuel, sorry I missed our call.'), 'Samuel');
+  assert.equal(greetedName('I am writing about the tender.'), null);
+  assert.ok(greetsSomeoneElse('Hi Samuel, quick one.', 'Oluwagbenga'));
+  assert.ok(!greetsSomeoneElse('Hi Oluwagbenga, quick one.', 'Oluwagbenga'));
+  assert.ok(!greetsSomeoneElse('Dear Mr. Chairman, quick one.', 'Oluwagbenga'));
+  assert.ok(!greetsSomeoneElse('Good morning Chairman, quick one.', 'Oluwagbenga'));
+  assert.ok(!greetsSomeoneElse('Hi Samuel,', ''));   // name unknown: no check
+});
+
+test('a stakeholder may not refer to a call that never happened', async () => {
+  const {claimsPastCall} = await import('../lib/stakeholder-context.mjs');
+  const {parseStakeholderDecision} = await import('../lib/stakeholder-world.mjs');
+  assert.ok(claimsPastCall('Sorry I missed our 15:00 call.'));
+  assert.ok(claimsPastCall('Following up on our meeting last week.'));
+  assert.ok(!claimsPastCall('Could we set up a call this week?'));
+  const raw = {decision: 'contact', reason: 'r', title: 'Reschedule', channel: 'message', message: 'Hi Oluwagbenga, sorry I missed our 15:00 call. Can we pick a new time?'};
+  assert.equal(parseStakeholderDecision(raw, {chairmanName: 'Oluwagbenga', callsWithChairman: []}), null);
+  assert.ok(parseStakeholderDecision(raw, {chairmanName: 'Oluwagbenga', callsWithChairman: [{status: 'missed'}]}));
+  assert.equal(parseStakeholderDecision({...raw, message: 'Hi Samuel, can we talk this week?'}, {chairmanName: 'Oluwagbenga', callsWithChairman: []}), null);
+});
+
+test('news calls asking for his direction come only from his own people', () => {
+  const src = readFileSync('lib/world-engine.mjs', 'utf8');
+  assert.ok(src.includes("const c=owner?.kind==='internal'?owner:t&&chief;"));
+});
