@@ -126,3 +126,14 @@ test('a line that opens by calling the speaker by their own name is caught', asy
   assert.ok(!opensWithOwnName('Ruthless competition is a worry.', 'Ruth Mensah'));
   assert.equal(callTurnProblem('Ruth, could you confirm?', 'Ruth Mensah'), SELF_GREETING);
 });
+
+test('the call report quotes the line with the times offered, not a closing pleasantry', async () => {
+  const {reportQuote} = await import('../lib/colleague-calls.mjs');
+  const turns = [
+    {speaker: 'recipient', body: 'Here are three options: Tuesday 5 Jan 2027 10:00, Thursday 7 Jan 2027 09:30 and Monday 11 Jan 2027 14:00.'},
+    {speaker: 'recipient', body: 'Thanks, Amara. Just let me know which slot the Chairman prefers.'}
+  ];
+  assert.match(reportQuote(turns), /three options/);
+  assert.equal(reportQuote([{body: 'Happy to help.'}, {body: 'Speak soon.'}]), 'Speak soon.');
+  assert.equal(reportQuote([]), '');
+});
