@@ -65,3 +65,10 @@ test('every present-moment line carries the coming days with their weekdays', as
   assert.equal(calendarAhead(new Date('2026-12-31T23:30:00Z'), 'Africa/Lagos', 1), 'Fri 1 Jan 2027');   // local day, not UTC
   assert.match(presentMoment(null, new Date('2026-12-31T10:30:00Z')), /Coming days: Thu 31 Dec 2026/);
 });
+
+test('a year-less date is judged as its nearest occurrence, and weekday words must be whole', () => {
+  assert.equal(dateProblem('Wednesday 7 Jan works for the call.', today), WRONG_WEEKDAY);   // 7 Jan 2027 is a Thursday
+  assert.equal(dateProblem('Thursday 7 Jan works for the call.', today), null);
+  assert.equal(dateProblem('I am satisfied 5 Jan works for the call.', today), null);        // "satisfied" is not Saturday
+  assert.equal(dateProblem('Monthly 5 Jan review slot.', today), null);
+});
