@@ -2,6 +2,7 @@
 import {withDateCheck} from '../../lib/date-check.mjs';
 import {competitorActivity} from '../../lib/competitor-briefing.mjs';
 import {withPromiseCheck} from '../../lib/promise-check.mjs';
+import {peopleBriefing,PEOPLE_ROLES} from '../../lib/people-briefing.mjs';
 import {meetingBriefingEntry,MEETING_RECORD_RULE,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS} from '../../lib/meeting-briefing.mjs';
 import {mergeTranscript} from '../../lib/executive-experience-rules.mjs';
 import {localWhen,presentMoment,PRESENT_MOMENT_RULE} from '../../lib/present-moment.mjs';
@@ -129,6 +130,8 @@ const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memo
 const MEETINGS_PROMPT_CHARS=2400;
 // Three rivals and four moves with their effects.
 const COMPETITION_PROMPT_CHARS=1400;
+// Ten staff with titles, the last and next payroll, recent changes.
+const PEOPLE_PROMPT_CHARS=1600;
 // How many of the largest sections the size log names.
 const BRIEFING_LOG_SECTIONS=6;
 const LEAN_NEWS_LIMIT=4,LEAN_GOAL_LIMIT=2,LEAN_HISTORY_CHARS=2000,LEAN_PSYCHOLOGY_CHARS=900;
@@ -154,7 +157,8 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     if(meeting)Object.assign(needs,{news:false,relationships:false});
   }
   // Independent reads run in parallel; sections a lean reply does not need are not read at all.
-  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings,competition]=await Promise.all([
+  const peopleRole=contact.kind==='internal'&&PEOPLE_ROLES.test(contact.title||'');
+  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings,competition,people]=await Promise.all([
     // A short summary worked out in code, so every company and the totals always fit.
     financeRole&&needs.figures?financeBriefing(user.id,world.timezone):null,
     needs.tasks?sql("SELECT title,detail,status,outcome FROM business_tasks WHERE user_id=$1 AND assignee_id=$2 ORDER BY created_at DESC LIMIT 10",[user.id,contact.id]):[],
@@ -182,7 +186,9 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
            AND m.start_at>now()-($4::int*interval '1 day') ORDER BY m.start_at LIMIT 5`,
       [user.id,contact.id,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS]),
     // Executives know the competition: who is pressing hardest and the latest moves (lib/competitor-briefing.mjs).
-    contact.kind==='internal'?competitorActivity(user.id,world.timezone).catch(error=>{console.error('Competitor briefing unavailable',error.code||error.name);return null;}):null
+    contact.kind==='internal'?competitorActivity(user.id,world.timezone).catch(error=>{console.error('Competitor briefing unavailable',error.code||error.name);return null;}):null,
+    // HR, the COO and the Chief of Staff know the staff and payroll (lib/people-briefing.mjs).
+    peopleRole?peopleBriefing(user.id).catch(error=>{console.error('People briefing unavailable',error.code||error.name);return null;}):null
   ]);
   const intelligence=await characterContext(user.id,contact.id,externalContext||{});
   const memories=lean?relevantMemories(intelligence.memories,focus,meeting?MEETING_MEMORY_LIMIT:undefined):intelligence.memories;
@@ -206,6 +212,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     externalContext?'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter fictional ledgers without a recorded action.':'',
     handoffs,
     standingOrdersText(intelligence.standingOrders),
+    people?'Staff and payroll (authoritative records, exact): '+evidence(people,PEOPLE_PROMPT_CHARS)+'.':'',
     competition?'Competitor activity (authoritative; pressure 0-100, higher means pressing harder on the group): '+evidence(competition,COMPETITION_PROMPT_CHARS)+'.':'',
     upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (authoritative record; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>meetingBriefingEntry(m,world.timezone)),MEETINGS_PROMPT_CHARS)+'. '+MEETING_RECORD_RULE:'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
