@@ -1,5 +1,6 @@
 "use step";
 import {withDateCheck} from '../../lib/date-check.mjs';
+import {isPublicHoliday,countryOf} from '../../lib/important-dates.mjs';
 import {competitorActivity} from '../../lib/competitor-briefing.mjs';
 import {withPromiseCheck} from '../../lib/promise-check.mjs';
 import {peopleBriefing,PEOPLE_ROLES} from '../../lib/people-briefing.mjs';
@@ -274,7 +275,7 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
         (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
         // A text can take a moment to come back, like a busy person typing; a call cannot.
         {fallback:null,patient:true,purpose:'text'}
-      ),{enabled:!queued}),{now:presentMoment(w)});
+      ),{enabled:!queued}),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
     }
   }
 
@@ -321,7 +322,7 @@ export async function answerLateMessage(userId,outgoing){
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
       // Still the Chairman's own text or email, answered late: same providers as a live reply.
       {fallback:null,purpose:'text'}
-    )),{now:presentMoment(w)});
+    )),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
   }
   if(!reply)return false;
   await deliverCharacterReply({user,w,c,channel,body:outgoing.body,reply,outgoingId:outgoing.id,mailSubject:channel==='email'?normalizeMailSubject(outgoing.subject):null});

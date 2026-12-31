@@ -60,7 +60,7 @@ test('every present-moment line carries the coming days with their weekdays', as
   const {presentMoment} = await import('../lib/present-moment.mjs');
   const {calendarAhead} = await import('../lib/date-check.mjs');
   const line = presentMoment({timezone: 'Africa/Lagos', region: 'Lagos'}, new Date('2026-12-31T10:30:00Z'));
-  assert.match(line, /^Thursday 31 December.*\(Lagos time\)\. Coming days: Thu 31 Dec 2026, Fri 1 Jan 2027/);
+  assert.match(line, /^Thursday 31 December.*\(Lagos time\)\. Coming days: Thu 31 Dec 2026 \(New Year's Eve; financial year end\), Fri 1 Jan 2027/);
   assert.match(line, /Tue 5 Jan 2027, Wed 6 Jan 2027, Thu 7 Jan 2027/);
   assert.equal(calendarAhead(new Date('2026-12-31T23:30:00Z'), 'Africa/Lagos', 1), 'Fri 1 Jan 2027');   // local day, not UTC
   assert.match(presentMoment(null, new Date('2026-12-31T10:30:00Z')), /Coming days: Thu 31 Dec 2026/);
