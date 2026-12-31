@@ -1,5 +1,7 @@
 "use step";
 import {withDateCheck} from '../../lib/date-check.mjs';
+import {competitorActivity} from '../../lib/competitor-briefing.mjs';
+import {withPromiseCheck} from '../../lib/promise-check.mjs';
 import {meetingBriefingEntry,MEETING_RECORD_RULE,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS} from '../../lib/meeting-briefing.mjs';
 import {mergeTranscript} from '../../lib/executive-experience-rules.mjs';
 import {localWhen,presentMoment,PRESENT_MOMENT_RULE} from '../../lib/present-moment.mjs';
@@ -125,6 +127,8 @@ const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memo
 // Meetings with guests, who has spoken and any minutes. Accuracy over tokens: room for
 // two meetings of ten people with their minutes.
 const MEETINGS_PROMPT_CHARS=2400;
+// Three rivals and four moves with their effects.
+const COMPETITION_PROMPT_CHARS=1400;
 // How many of the largest sections the size log names.
 const BRIEFING_LOG_SECTIONS=6;
 const LEAN_NEWS_LIMIT=4,LEAN_GOAL_LIMIT=2,LEAN_HISTORY_CHARS=2000,LEAN_PSYCHOLOGY_CHARS=900;
@@ -150,7 +154,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     if(meeting)Object.assign(needs,{news:false,relationships:false});
   }
   // Independent reads run in parallel; sections a lean reply does not need are not read at all.
-  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings]=await Promise.all([
+  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings,competition]=await Promise.all([
     // A short summary worked out in code, so every company and the totals always fit.
     financeRole&&needs.figures?financeBriefing(user.id,world.timezone):null,
     needs.tasks?sql("SELECT title,detail,status,outcome FROM business_tasks WHERE user_id=$1 AND assignee_id=$2 ORDER BY created_at DESC LIMIT 10",[user.id,contact.id]):[],
@@ -176,7 +180,9 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
            (SELECT count(*) FROM meeting_turns t WHERE t.meeting_id=m.id AND t.user_id=m.user_id AND t.contact_id IS NULL) AS chairman_turns
          FROM meetings m WHERE m.user_id=$1 AND m.attendees ? $2::text
            AND m.start_at>now()-($4::int*interval '1 day') ORDER BY m.start_at LIMIT 5`,
-      [user.id,contact.id,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS])
+      [user.id,contact.id,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS]),
+    // Executives know the competition: who is pressing hardest and the latest moves (lib/competitor-briefing.mjs).
+    contact.kind==='internal'?competitorActivity(user.id,world.timezone).catch(error=>{console.error('Competitor briefing unavailable',error.code||error.name);return null;}):null
   ]);
   const intelligence=await characterContext(user.id,contact.id,externalContext||{});
   const memories=lean?relevantMemories(intelligence.memories,focus,meeting?MEETING_MEMORY_LIMIT:undefined):intelligence.memories;
@@ -200,6 +206,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     externalContext?'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter fictional ledgers without a recorded action.':'',
     handoffs,
     standingOrdersText(intelligence.standingOrders),
+    competition?'Competitor activity (authoritative; pressure 0-100, higher means pressing harder on the group): '+evidence(competition,COMPETITION_PROMPT_CHARS)+'.':'',
     upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (authoritative record; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>meetingBriefingEntry(m,world.timezone)),MEETINGS_PROMPT_CHARS)+'. '+MEETING_RECORD_RULE:'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
     // Without the present moment, relative words written earlier ("tomorrow") are repeated
@@ -254,11 +261,13 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
     else{
       // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
       const system=(await characterPrompt(user,c,history,w,{focus:body}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.':'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:'');
-      reply=await withDateCheck(note=>ask(system+note,
+      // No action was queued for this reply, so it may not promise later work (lib/promise-check.mjs).
+      const queued=Boolean(handoff||groupMeeting||proposed);
+      reply=await withDateCheck(note=>withPromiseCheck(promiseNote=>ask(system+note+promiseNote,
         (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
         // A text can take a moment to come back, like a busy person typing; a call cannot.
         {fallback:null,patient:true,purpose:'text'}
-      ),{now:presentMoment(w)});
+      ),{enabled:!queued}),{now:presentMoment(w)});
     }
   }
 
@@ -301,11 +310,11 @@ export async function answerLateMessage(userId,outgoing){
   if(!reply){
     // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
     const system=(await characterPrompt(user,c,history,w,{focus:outgoing.body}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.':'')+' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine. Never mention technical problems.';
-    reply=await withDateCheck(note=>ask(system+note,
+    reply=await withDateCheck(note=>withPromiseCheck(promiseNote=>ask(system+note+promiseNote,
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
       // Still the Chairman's own text or email, answered late: same providers as a live reply.
       {fallback:null,purpose:'text'}
-    ),{now:presentMoment(w)});
+    )),{now:presentMoment(w)});
   }
   if(!reply)return false;
   await deliverCharacterReply({user,w,c,channel,body:outgoing.body,reply,outgoingId:outgoing.id,mailSubject:channel==='email'?normalizeMailSubject(outgoing.subject):null});
