@@ -35,3 +35,23 @@ test('replies, voicemails and stakeholder messages all go through the date check
   assert.ok(readFileSync('lib/missed-call-messages.mjs', 'utf8').includes('withDateCheck('));
   assert.ok(readFileSync('lib/stakeholder-world.mjs', 'utf8').includes('withDateCheck('));
 });
+
+test('"schedule another time with her" is an instruction Amara acts on, live or late', async () => {
+  const {asksToSchedule} = await import('../lib/calendar-actions.mjs');
+  for (const yes of ['Schedule another time with her', 'Please reschedule', 'Book a call with Ruth', 'Find a slot with Daniel', 'Arrange a meeting with Omar'])
+    assert.ok(asksToSchedule(yes), yes);
+  for (const no of ['How did the review go?', 'Thanks Amara', 'What time is it in Berlin?', 'Find out what time the shipment arrives']) assert.ok(!asksToSchedule(no), no);
+  const world = readFileSync('backend/src/world.mjs', 'utf8');
+  assert.equal((world.match(/handleChiefOfStaffCalendarRequest\(\{user,world:w,contact/g) || []).length, 2);
+  assert.equal((world.match(/withDateCheck\(note=>ask\(system\+note/g) || []).length, 2);
+});
+
+test('"with her" means the one pending person the conversation was just about', async () => {
+  const {proposalInConversation} = await import('../lib/calendar-actions.mjs');
+  const pending = [{id: 1, contact_name: 'Ruth Mensah'}, {id: 2, contact_name: 'Aisha Rahman'}, {id: 3, contact_name: 'Elena Moretti'}];
+  const history = [{body: 'Earlier chat about Aisha'}, {body: 'x'}, {body: 'y'}, {body: 'Just spoke to Ruth, she is free Tuesday.'}, {body: 'Schedule another time with her'}];
+  assert.equal(proposalInConversation(pending, history).id, 1);
+  assert.equal(proposalInConversation(pending, [{body: 'Ruth and Aisha both wrote.'}]), null);   // two named: ask
+  assert.equal(proposalInConversation(pending, [{body: 'Thanks'}]), null);                       // none named: ask
+  assert.equal(proposalInConversation(pending, []), null);
+});

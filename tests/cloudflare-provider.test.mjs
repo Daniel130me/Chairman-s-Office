@@ -86,3 +86,7 @@ test('Settings asks for the Cloudflare account ID beside the token', () => {
   assert.match(ui, /provider\.needsAccount && \(/);
   assert.match(ui, /body: provider\.needsAccount \? \{ key, accountId \} : \{ key \}/);
 });
+
+test('Cloudflare writes with its larger model, for the quality of the Chairman\'s texts', () => {
+  assert.match(readFileSync('backend/src/ai.mjs', 'utf8'), /cloudflare:\{url:null,model:'@cf\/openai\/gpt-oss-120b'\}/);
+});

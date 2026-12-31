@@ -12,7 +12,9 @@ const definitions={
   // OpenAI-compatible gateway; its free auto-routing model needs no paid credit.
   freeai:{url:'https://www.freeai.com/api/v1/chat/completions',model:'auto/coding:free'},
   // Workers AI's OpenAI-compatible endpoint; the address carries the account ID (urlFor).
-  cloudflare:{url:null,model:'@cf/openai/gpt-oss-20b'}
+  // The larger model: the 20b one mixed up dates and people in the Chairman's texts.
+  // Quality over quantity: about 65 texts a day fit the free allowance instead of about 110.
+  cloudflare:{url:null,model:'@cf/openai/gpt-oss-120b'}
 };
 const CLOUDFLARE_ACCOUNT_ID=/^[0-9a-f]{32}$/i;
 /** Gemini is called natively (no chat URL); every other provider needs an address. */

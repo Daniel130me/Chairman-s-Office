@@ -293,12 +293,20 @@ export async function answerLateMessage(userId,outgoing){
   if(!user||!c||!w)return false;
   const history=(await sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 AND created_at<=$3 ORDER BY created_at DESC LIMIT 12',[userId,c.id,outgoing.created_at])).reverse();
   const channel=outgoing.channel;
-  const reply=await ask(
-    (await characterPrompt(user,c,history,w,{focus:outgoing.body}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.':'')+' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine. Never mention technical problems.',
-    (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
-    // Still the Chairman's own text or email, answered late: same providers as a live reply.
-    {fallback:null,purpose:'text'}
-  );
+  // An instruction to the Chief of Staff about a meeting is acted on, not just answered,
+  // whether the reply is live or late (lib/calendar-actions.mjs).
+  const calendarAction=channel==='chat'?await handleChiefOfStaffCalendarRequest({user,world:w,contact:c,history,body:outgoing.body,outgoingId:outgoing.id})
+    .catch(error=>{console.error('Late calendar request unavailable',error.code||error.name);return null;}):null;
+  let reply=calendarAction?.reply||null;
+  if(!reply){
+    // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
+    const system=(await characterPrompt(user,c,history,w,{focus:outgoing.body}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.':'')+' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine. Never mention technical problems.';
+    reply=await withDateCheck(note=>ask(system+note,
+      (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
+      // Still the Chairman's own text or email, answered late: same providers as a live reply.
+      {fallback:null,purpose:'text'}
+    ),{now:presentMoment(w)});
+  }
   if(!reply)return false;
   await deliverCharacterReply({user,w,c,channel,body:outgoing.body,reply,outgoingId:outgoing.id,mailSubject:channel==='email'?normalizeMailSubject(outgoing.subject):null});
   return true;
