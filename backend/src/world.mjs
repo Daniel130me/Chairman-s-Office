@@ -1,4 +1,5 @@
 "use step";
+import {withDateCheck} from '../../lib/date-check.mjs';
 import {meetingBriefingEntry,MEETING_RECORD_RULE,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS} from '../../lib/meeting-briefing.mjs';
 import {mergeTranscript} from '../../lib/executive-experience-rules.mjs';
 import {localWhen,presentMoment,PRESENT_MOMENT_RULE} from '../../lib/present-moment.mjs';
@@ -250,12 +251,15 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
   }else{
     const proposed=handoff||groupMeeting?null:await classifyBusinessAction(user,c,body,'message:'+outgoingId).catch(error=>{console.warn('Business action classification unavailable',error.name||'error');return {clarification:'Sorry, I’m not sure exactly what you want me to do, so I haven’t acted on it yet. Can you put it another way?'};});
     if(proposed?.clarification)reply=proposed.clarification;
-    else reply=await ask(
-      (await characterPrompt(user,c,history,w,{focus:body}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.':'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:''),
-      (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
-      // A text can take a moment to come back, like a busy person typing; a call cannot.
-      {fallback:null,patient:true,purpose:'text'}
-    );
+    else{
+      // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
+      const system=(await characterPrompt(user,c,history,w,{focus:body}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.':'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:'');
+      reply=await withDateCheck(note=>ask(system+note,
+        (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
+        // A text can take a moment to come back, like a busy person typing; a call cannot.
+        {fallback:null,patient:true,purpose:'text'}
+      ),{now:presentMoment(w)});
+    }
   }
 
   if(!reply){

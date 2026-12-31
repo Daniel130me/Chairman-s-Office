@@ -77,15 +77,17 @@ test('a rewrite that still repeats is kept, but a rewrite that still greets itse
 });
 
 test('a call line with a past date, or a weekday that does not fit its date, is caught', async () => {
-  const {dateProblem, explicitDates, PAST_DATE, WRONG_WEEKDAY} = await import('../lib/call-turn-rules.mjs');
+  const {dateProblem, PAST_DATE, WRONG_WEEKDAY} = await import('../lib/call-turn-rules.mjs');
+  const {datesIn} = await import('../lib/date-check.mjs');
   const today = new Date('2026-12-30T22:00:00Z');
-  assert.equal(dateProblem('Tuesday, 12 Dec 2026, 09:00-09:30', today), PAST_DATE);
+  assert.equal(dateProblem('Can we meet Saturday, 12 Dec 2026, 09:00-09:30?', today), PAST_DATE);
+  assert.equal(dateProblem('Tuesday, 12 Dec 2026, 09:00-09:30', today), WRONG_WEEKDAY);   // it was a Saturday
   assert.equal(dateProblem('Monday 5 Jan 2027', today), WRONG_WEEKDAY);
   assert.equal(dateProblem('Tuesday 5 January 2027 at 09:00 or Thursday, January 7, 2027', today), null);
   assert.equal(dateProblem('today, 30 December 2026, works', today), null);
   assert.equal(dateProblem('next Tuesday morning', today), null);       // no year: nothing to judge
-  assert.deepEqual(explicitDates('31 Feb 2027'), []);                  // not a real date
-  assert.equal(callTurnProblem('Tuesday, 12 Dec 2026 at 09:00 works.', 'Ruth Mensah', [], today), PAST_DATE);
+  assert.deepEqual(datesIn('31 Feb 2027'), []);                       // not a real date
+  assert.equal(callTurnProblem('Saturday, 12 Dec 2026 at 09:00 works for the call.', 'Ruth Mensah', [], today), PAST_DATE);
 });
 
 test('a rewrite that still names a past date ends the try', async () => {
