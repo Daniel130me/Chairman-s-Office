@@ -72,3 +72,17 @@ test('a year-less date is judged as its nearest occurrence, and weekday words mu
   assert.equal(dateProblem('I am satisfied 5 Jan works for the call.', today), null);        // "satisfied" is not Saturday
   assert.equal(dateProblem('Monthly 5 Jan review slot.', today), null);
 });
+
+test('a weekday slip with one clear fix is corrected in place instead of rewritten', async () => {
+  const {fixWeekdays} = await import('../lib/date-check.mjs');
+  const now = new Date('2026-12-31T11:40:00Z');
+  assert.equal(fixWeekdays('Tuesday 2 Jan 2027 at 10:00 works for the call.', now), 'Tuesday 5 Jan 2027 at 10:00 works for the call.');
+  assert.equal(fixWeekdays('Wednesday 7 Jan works, or Tuesday 5 Jan.', now), 'Wednesday 6 Jan works, or Tuesday 5 Jan.');
+  assert.equal(fixWeekdays('Thursday 14 Dec works for the call.', now), null);   // the only fit is in the past
+  let asked = 0;
+  const reply = await withDateCheck(async () => { asked++; return 'Tuesday 2 Jan 2027 at 10:00 works for the call.'; }, {today: now});
+  assert.equal(reply, 'Tuesday 5 Jan 2027 at 10:00 works for the call.');
+  assert.equal(asked, 1);   // corrected, not asked again
+  const decision = await withDateCheck(async () => ({body: 'Can we meet Tuesday 2 Jan?'}), {today: now, textOf: d => d.body, withText: (d, t) => ({...d, body: t})});
+  assert.deepEqual(decision, {body: 'Can we meet Tuesday 5 Jan?'});
+});
