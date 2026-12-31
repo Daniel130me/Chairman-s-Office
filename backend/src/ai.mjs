@@ -241,6 +241,9 @@ export async function ask(system,prompt,{fallback='',json=false,validate,patient
     }finally{clearTimeout(timeout);await finishProviderAttempt(ticket,outputCharacters,success).catch(error=>console.warn('AI usage result accounting',error.code||error.name));}
   }
   console.warn('AI providers exhausted',order.join(','),'attempted',attempted);
+  // Every configured provider now resting (limits hit, payment, timeouts) is a capacity
+  // outage, not a bad answer: callers treat it as waiting (backgroundWaitingForCapacity).
+  if(attempted&&!usableProviders(configured,Date.now()).length)lastCapacityWaitAt=Date.now();
   return fallback;
 }
 

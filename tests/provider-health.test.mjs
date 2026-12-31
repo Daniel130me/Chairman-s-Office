@@ -157,3 +157,12 @@ test('commercial steps label a missing AI answer so capacity waits are recognise
   const src = readFileSync('lib/commercial-world.mjs', 'utf8');
   assert.equal((src.match(/code:'AI_COMMERCIAL_UNAVAILABLE'/g) || []).length, 3);
 });
+
+test('a message is not abandoned while every provider is out: the try is given back', () => {
+  const late = readFileSync('lib/late-replies.mjs', 'utf8');
+  assert.ok(late.includes('else if (backgroundWaitingForCapacity())'));
+  assert.ok(late.includes('reply_attempts=greatest(0,coalesce(reply_attempts,0)-1)'));
+  const ai = readFileSync('backend/src/ai.mjs', 'utf8');
+  // Providers tried and all now resting (limits hit) counts as waiting for capacity too.
+  assert.ok(ai.includes('if(attempted&&!usableProviders(configured,Date.now()).length)lastCapacityWaitAt=Date.now();'));
+});
