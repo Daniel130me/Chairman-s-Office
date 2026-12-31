@@ -137,3 +137,20 @@ test('the call report quotes the line with the times offered, not a closing plea
   assert.equal(reportQuote([{body: 'Happy to help.'}, {body: 'Speak soon.'}]), 'Speak soon.');
   assert.equal(reportQuote([]), '');
 });
+
+test('call lines keep up to LINE_MAX characters and are cut at a sentence, never mid-word', async () => {
+  const {spokenLine, LINE_MAX} = await import('../lib/colleague-calls.mjs');
+  const options = 'Sure, Amara. Here are three options for the call, all Lagos time:\n1. Tuesday 5 Jan 2027, 10:00-10:30\n2. Thursday 7 Jan 2027, 09:30-10:00\n3. Monday 11 Jan 2027, 14:00-14:45\nLet me know which works for the Chairman.';
+  assert.equal(spokenLine(options), options);   // was cut at 200 characters, mid-sentence
+  const long = ('This is a sentence about the plan. ').repeat(30);
+  const cut = spokenLine(long);
+  assert.ok(cut.length <= LINE_MAX && cut.endsWith('.'));
+  assert.equal(spokenLine(null), '');
+});
+
+test('the call transcript keeps full lines too', async () => {
+  const {parseCallDialogue} = await import('../lib/colleague-calls.mjs');
+  const long = 'Here are three options: Tuesday 5 Jan 2027, 10:00-10:30; Thursday 7 Jan 2027, 09:30-10:00; Monday 11 Jan 2027, 14:00-14:45. ' + 'Let me know which works best for the Chairman and I will hold it for him until the end of the week.';
+  const parsed = parseCallDialogue({outcome: 'completed', turns: [{speaker: 'caller', body: 'Which slots?'}, {speaker: 'recipient', body: long}]});
+  assert.equal(parsed.turns[1].body, long);
+});
