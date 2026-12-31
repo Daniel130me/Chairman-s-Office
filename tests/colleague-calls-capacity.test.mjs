@@ -61,7 +61,7 @@ test('a short reply accepting an offered slot is not mistaken for parroting', ()
   assert.equal(callTurnProblem('Tuesday 5 January at 09:00 works for me, Amara.', 'Ruth Mensah', [offer]), null);
   // Restating the agreed slot in a confirmation is normal, not copying.
   assert.equal(callTurnProblem('Confirmed: Tuesday 5 January 2027 at 09:00 Lagos time with the Chairman. I will send the link.', 'Amara Okafor', [offer]), null);
-  assert.match(callTurnProblem(offer, 'Ruth Mensah', [offer]), /repeated/);
+  assert.match(callTurnProblem(offer, 'Amara Okafor', [offer]), /repeated/);   // Amara saying her own line again
 });
 
 
@@ -69,7 +69,7 @@ test('a rewrite that still repeats is kept, but a rewrite that still greets itse
   const caller = {id: 'a', name: 'Amara Okafor'}, recipient = {id: 'r', name: 'Ruth Mensah'};
   const base = {caller, recipient, context: {matter: {}, history: []}, userId: 'u', now: 'Wednesday 30 December 2026',
     loadContext: async () => ({memories: [], goals: [], relationships: []})};
-  const offer = 'Ruth, the Chairman can do Tuesday 5 January 2027 at 09:00 or Thursday 7 January at 09:00 Lagos time. Which suits you best?';
+  const offer = 'The Chairman can do Tuesday 5 January 2027 at 09:00 or Thursday 7 January at 09:00 Lagos time. Which suits you best?';
   let i = 0;
   const repeat = [{choice: 'speak', body: offer}, {choice: 'speak', body: offer}, {choice: 'speak', body: offer, continue: false}];
   const kept = await independentCallDialogue({...base, provider: async () => repeat[i++]});
@@ -115,4 +115,14 @@ test('a speaker with nothing more to say later in the call ends it, keeping what
     loadContext: async () => ({memories: [], goals: [], relationships: []}), provider: async () => lines[i++]});
   assert.equal(result.outcome, 'completed');
   assert.equal(result.turns.length, 2);
+});
+
+test('a line that opens by calling the speaker by their own name is caught', async () => {
+  const {opensWithOwnName, SELF_GREETING} = await import('../lib/call-turn-rules.mjs');
+  assert.ok(opensWithOwnName('Ruth, could you confirm which of these works for you?', 'Ruth Mensah'));
+  assert.ok(opensWithOwnName('Ruth Mensah: I can do Tuesday.', 'Ruth Mensah'));
+  assert.ok(opensWithOwnName('Elena, thanks.', 'Dr. Elena Kovács'));
+  assert.ok(!opensWithOwnName('Amara, Tuesday works for me.', 'Ruth Mensah'));
+  assert.ok(!opensWithOwnName('Ruthless competition is a worry.', 'Ruth Mensah'));
+  assert.equal(callTurnProblem('Ruth, could you confirm?', 'Ruth Mensah'), SELF_GREETING);
 });
