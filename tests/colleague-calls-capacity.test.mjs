@@ -106,3 +106,13 @@ test('a call report keeps "I" capitalised mid-sentence', async () => {
   const other = colleagueCallReportText({recipientName: 'Ruth', outcome: 'missed', meeting: {requested: true, issue: 'We didn’t actually speak'}});
   assert.match(other, /yet: we didn’t actually speak/);
 });
+
+test('a speaker with nothing more to say later in the call ends it, keeping what was said', async () => {
+  const caller = {id: 'a', name: 'Amara Okafor'}, recipient = {id: 'r', name: 'Ruth Mensah'};
+  const lines = [{choice: 'speak', body: 'Ruth, which morning next week suits you?'}, {choice: 'speak', body: 'Tuesday 5 January at 10:00 works.', continue: true}, {choice: 'decline'}];
+  let i = 0;
+  const result = await independentCallDialogue({caller, recipient, context: {matter: {}, history: [], meetingProposal: {id: 'p'}}, userId: 'u', now: 'Thursday 31 December 2026',
+    loadContext: async () => ({memories: [], goals: [], relationships: []}), provider: async () => lines[i++]});
+  assert.equal(result.outcome, 'completed');
+  assert.equal(result.turns.length, 2);
+});
