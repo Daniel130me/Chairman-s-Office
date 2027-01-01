@@ -31,3 +31,17 @@ test('the next person in a group is told who already answered the Chairman', asy
   assert.equal(earlierGroupAnswersRule(history.slice(0, 3)), '');
   assert.equal(earlierGroupAnswersRule(undefined), '');
 });
+
+// Seen live: Daniel's trimmed reply ended on "A second risk is the system-availability you mentioned, Nadia."
+test('a trimmed reply never ends on a sentence that only sets up the next point', async () => {
+  const {groupChatText} = await import('../lib/world-conversation-rules.mjs');
+  const {keepSpokenSentences} = await import('../lib/meeting-rules.mjs');
+  assert.equal(groupChatText('Liquidity is the risk. Invoices may settle late. I will run the numbers Sunday. A second risk is the system you mentioned, Nadia. It could hang.'),
+    'Liquidity is the risk. Invoices may settle late. I will run the numbers Sunday.');
+  assert.equal(keepSpokenSentences('Cash is fine. Payroll is covered. Another risk is Helix. It is poaching.'), 'Cash is fine. Payroll is covered.');
+  assert.equal(keepSpokenSentences('Cash is fine. Payroll is covered. The second point: Helix. More.'), 'Cash is fine. Payroll is covered.');
+  // A reply that ends naturally keeps every word, even a closing "Another risk is Helix."
+  assert.equal(keepSpokenSentences('Cash is fine. Payroll is covered. Another risk is Helix.'), 'Cash is fine. Payroll is covered. Another risk is Helix.');
+  // Never trims down to nothing.
+  assert.equal(keepSpokenSentences('Also worth saying. Second point here. Third one. Fourth.', 1), 'Also worth saying.');
+});
