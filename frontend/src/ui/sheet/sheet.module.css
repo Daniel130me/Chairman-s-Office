@@ -20,3 +20,10 @@ textarea.input{resize:vertical}
 .secondary{border:1px solid var(--app-field-line);background:var(--app-sheet);color:var(--app-ink)}
 .primary:focus-visible,.secondary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sheet:focus{outline:none}
+/* The sheet slides up over a fading scrim, as a phone's bottom sheet does. */
+@media (prefers-reduced-motion:no-preference){
+  .scrim{animation:scrimIn var(--duration-page) var(--ease-standard) both}
+  .sheet{animation:sheetUp var(--duration-page) var(--ease-emphasized) both}
+  @keyframes scrimIn{from{background:transparent}}
+  @keyframes sheetUp{from{transform:translateY(100%)}}
+}

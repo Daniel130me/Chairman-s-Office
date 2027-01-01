@@ -18,7 +18,7 @@ export function HomeScreen({time,dateLabel,weather,wealth,nextItem,meetingReques
   const swipe=useVerticalSwipe({onSwipeUp:onOpenDrawer,onSwipeDown:onOpenShade});
   const gridRef=useRef(null);
   const shownApps=useFittingRows(gridRef,HOME_APPS.length);
-  return <div className={styles.home} {...swipe}>
+  return <div className={styles.home} data-screen="" {...swipe}>
     {/* Everything above the dock. It gives up space first (see shell.module.css),
         so the dock and All apps are never pushed under the navigation bar. */}
     <div className={styles.homeMain}>

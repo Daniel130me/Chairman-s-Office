@@ -18,6 +18,7 @@
    1. Base
    ========================================================================= */
 :root{font-family:var(--font-sans);font-synthesis:none;background:#080d19}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box}
 html,body,#root{margin:0;min-height:100%;width:100%;overscroll-behavior:none}
 body{overflow-x:hidden}
@@ -35,6 +36,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    ========================================================================= */
 .phone-environment{position:relative;min-height:100dvh;background:#111829;display:flex;justify-content:center;align-items:center;overflow:hidden;color:var(--app-ink)}
 .phone-screen{position:relative;display:flex;flex-direction:column;width:min(100vw,470px);height:min(100dvh,940px);min-height:580px;overflow:hidden;background:var(--app-bg);box-shadow:0 25px 90px #0008}
+/* Feel like a phone, not a web page: no browser tap flash, no text selection or
+   callout menu on controls and chrome, no dragging images. Text you type, and
+   reading surfaces marked .selectable (documents), still select as usual.
+   The long-press browser menu is blocked in App.jsx (shell/native-feel.js). */
+.phone-environment,.phone-environment *{-webkit-tap-highlight-color:transparent}
+.phone-screen{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.phone-screen :is(input,textarea,[contenteditable="true"],.selectable){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.phone-screen img{-webkit-user-drag:none}
+/* The screen that motion animates (lock, home or an app): see section 22. */
+[data-screen]{view-transition-name:screen}
 /* On a real phone its own status bar is showing (see useDrawnStatusBar): keep content below it. */
 .phone-screen.system-status-bar{padding-top:env(safe-area-inset-top,0px)}
 .app-surface{flex:1;min-height:0;overflow-y:auto;background:var(--app-bg);color:var(--app-ink);font-size:var(--text-base);line-height:var(--leading-body);scrollbar-width:none;padding-bottom:var(--space-6)}
@@ -776,3 +787,70 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .calendar-change-actions{display:flex;gap:var(--space-4)}
 .calendar-change form{display:flex;flex-direction:column;gap:var(--space-2)}
 .link-btn.danger{color:var(--app-danger,#c0392b)}
+
+/* =========================================================================
+   22. Motion (shell/motion.js)
+   Screen changes run as view transitions; data-motion on <html> says which
+   move it is. Only transform and opacity animate, so it stays smooth.
+   ========================================================================= */
+/* The page around the phone never moves. */
+::view-transition-old(root),::view-transition-new(root){animation:none}
+/* The status bar and navigation bar stay put, as on a phone; only their colour may change. */
+::view-transition-group(status-bar),::view-transition-group(nav-bar){animation:none}
+::view-transition-old(status-bar),::view-transition-new(status-bar),
+::view-transition-old(nav-bar),::view-transition-new(nav-bar){animation-duration:var(--duration-page)}
+
+/* The screen: each move animates old and new pictures itself, so the group doesn't morph. */
+::view-transition-group(screen){animation:none}
+::view-transition-old(screen),::view-transition-new(screen){
+  animation-duration:var(--duration-page);animation-timing-function:var(--ease-emphasized);animation-fill-mode:both;
+  transform-origin:var(--motion-x,50%) var(--motion-y,50%);mix-blend-mode:normal}
+/* Overlays only move their own picture; the screen behind stays as it is. */
+:root[data-motion=overlay]::view-transition-old(screen),:root[data-motion=overlay]::view-transition-new(screen){animation:none}
+
+/* An app opens: it grows out of its icon while the home screen settles back. */
+:root[data-motion=open]::view-transition-new(screen){animation-name:motion-grow;animation-duration:var(--duration-screen)}
+:root[data-motion=open]::view-transition-old(screen){animation-name:motion-recede;animation-duration:var(--duration-screen)}
+/* Home: the app shrinks back into its icon, above the home screen coming forward. */
+:root[data-motion=close]::view-transition-old(screen){z-index:1;animation-name:motion-shrink;animation-duration:var(--duration-screen);animation-timing-function:var(--ease-standard)}
+:root[data-motion=close]::view-transition-new(screen){animation-name:motion-settle;animation-duration:var(--duration-screen)}
+/* Inside an app: the next page slides in from the right; Back slides it away again. */
+:root[data-motion=forward]::view-transition-new(screen){animation-name:motion-enter-right}
+:root[data-motion=forward]::view-transition-old(screen){animation-name:motion-leave-left;animation-duration:var(--duration-leave);animation-timing-function:var(--ease-exit)}
+:root[data-motion=back]::view-transition-old(screen){z-index:1;animation-name:motion-leave-right;animation-duration:var(--duration-leave);animation-timing-function:var(--ease-exit)}
+:root[data-motion=back]::view-transition-new(screen){animation-name:motion-enter-left}
+/* Unlock: the lock screen lifts away and the phone settles in. Lock: the lock screen fades in. */
+:root[data-motion=unlock]::view-transition-old(screen){z-index:1;animation-name:motion-lift;animation-timing-function:var(--ease-standard)}
+:root[data-motion=unlock]::view-transition-new(screen){animation-name:motion-settle}
+:root[data-motion=lock]::view-transition-old(screen){animation:none}
+:root[data-motion=lock]::view-transition-new(screen){animation-name:motion-fade-in}
+
+/* Drawer slides up, shade slides down, Recent apps zooms out of the screen. */
+::view-transition-new(drawer){animation:motion-rise var(--duration-page) var(--ease-emphasized) both}
+::view-transition-old(drawer){animation:motion-sink var(--duration-page) var(--ease-exit) both}
+::view-transition-new(shade){animation:motion-drop var(--duration-page) var(--ease-emphasized) both}
+::view-transition-old(shade){animation:motion-lift var(--duration-page) var(--ease-exit) both}
+::view-transition-new(recents){animation:motion-settle var(--duration-page) var(--ease-emphasized) both}
+::view-transition-old(recents){animation:motion-fade-out var(--duration-page) var(--ease-exit) both}
+
+@keyframes motion-grow{from{transform:scale(.16);opacity:0}35%{opacity:1}to{transform:none;opacity:1}}
+@keyframes motion-shrink{from{transform:none;opacity:1}65%{opacity:1}to{transform:scale(.16);opacity:0}}
+@keyframes motion-recede{to{transform:scale(.94);opacity:.4}}
+@keyframes motion-settle{from{transform:scale(1.06);opacity:0}to{transform:none;opacity:1}}
+/* Pages inside an app fade through: the old page is gone before the new one is
+   fully in, so the two never show on top of each other half-transparent. */
+@keyframes motion-enter-right{0%,30%{transform:translateX(16%);opacity:0}to{transform:none;opacity:1}}
+@keyframes motion-leave-left{to{transform:translateX(-8%);opacity:0}}
+@keyframes motion-leave-right{to{transform:translateX(16%);opacity:0}}
+@keyframes motion-enter-left{0%,30%{transform:translateX(-8%);opacity:0}to{transform:none;opacity:1}}
+@keyframes motion-rise{from{transform:translateY(10%);opacity:0}to{transform:none;opacity:1}}
+@keyframes motion-sink{to{transform:translateY(10%);opacity:0}}
+@keyframes motion-drop{from{transform:translateY(-8%);opacity:0}to{transform:none;opacity:1}}
+@keyframes motion-lift{to{transform:translateY(-10%);opacity:0}}
+@keyframes motion-fade-in{from{opacity:0}}
+@keyframes motion-fade-out{to{opacity:0}}
+
+/* Asked for less motion: nothing animates (motion.js also skips the transition). */
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}

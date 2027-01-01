@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Phone, PhoneOff, Mic, MicOff, Volume2, VolumeX, ClipboardList } from 'lucide-react';
 import Vapi from '@vapi-ai/web';
 import { buildVapiCallConfig } from '../../lib/vapi-call-config.mjs';
@@ -10,7 +10,7 @@ import {
 } from '../../lib/vapi-client-errors.mjs';
 import { authClient } from '../../lib/auth/client.js';
 import { api, toUint8 } from './api.js';
-import { playRing, stopRing, clickTone } from './sound.js';
+import { playRing, stopRing } from './sound.js';
 import { usePwa } from './usePwa.js';
 import { notificationIntent, liveInvite, shouldPoll } from './pwa-rules.mjs';
 import { Activity } from './apps/activity/Activity.jsx';
@@ -75,6 +75,8 @@ import shellStyles from './shell/shell.module.css';
 import { useDeviceStatus } from './shell/useDeviceStatus.js';
 import { useDrawnStatusBar } from './shell/useDrawnStatusBar.js';
 import { useSystemBack } from './shell/useSystemBack.js';
+import { MOTION, originOf, runMotion } from './shell/motion.js';
+import { hapticTick, suppressBrowserMenu } from './shell/native-feel.js';
 import { SheetHost } from './ui/sheet/SheetHost.jsx';
 import { themeClass } from './theme/theme.js';
 import { SheetProvider, useSheetController } from './ui/sheet/useSheet.js';
@@ -114,6 +116,13 @@ function App({}) {
     sessionUser = useRef(null),
     notificationSync = useRef(false);
   const checkpointRef = useRef({ id: null, saved: 0, task: null });
+  // Where the open app was launched from (its icon or Recent apps card), so Home
+  // shrinks it back into the same spot. Null when it was opened some other way.
+  const launchOrigin = useRef(null);
+  // The open app page, and where to scroll it to after Back: a phone returns you to
+  // the same place in a list, not to its top. Null when there is nothing to restore.
+  const surfaceRef = useRef(null),
+    restoreScroll = useRef(null);
   // Phone shell state: recently opened apps, the Recent apps screen and the quiet-hours tile.
   const [recents, setRecents] = useState([]),
     [showRecents, setShowRecents] = useState(false),
@@ -521,21 +530,47 @@ function App({}) {
       clearInterval(timer);
     };
   }, []);
-  function go(dest, entry = null) {
-    setStack(s => [...s, { page, detail }]);
+  // The state change behind every move to a page. Call it inside runMotion (see go).
+  function navigateTo(dest, entry = null) {
+    const scroll = page === 'home' ? 0 : surfaceRef.current?.scrollTop || 0;
+    setStack(s => [...s, { page, detail, scroll }]);
     setPage(dest);
     setDetail(entry);
     setDrawer(false);
     setShade(false);
     setShowRecents(false);
     if (isAppId(dest)) setRecents(r => rememberRecentApp(r, dest));
-    clickTone();
   }
+  // Opens a page. From the home screen it is an app opening: it grows out of
+  // `fromElement` (the icon or card tapped) when there is one. Inside an app it
+  // slides in as the next page.
+  function go(dest, entry = null, fromElement = null) {
+    const opening = page === 'home';
+    const origin = opening ? originOf(fromElement) : null;
+    if (opening) launchOrigin.current = origin;
+    runMotion(opening ? MOTION.OPEN : MOTION.FORWARD, () => navigateTo(dest, entry), origin);
+  }
+  // Opens a page from the shade or a notification, unlocking the phone on the way.
+  function goFromShade(dest, entry = null) {
+    const kind = locked ? MOTION.UNLOCK : page === 'home' ? MOTION.OPEN : MOTION.FORWARD;
+    if (page === 'home') launchOrigin.current = null;
+    runMotion(kind, () => {
+      setLocked(false);
+      navigateTo(dest, entry);
+    });
+  }
+  // A step back inside an app slides the previous page in; the last step leaves for home.
   function back() {
+    if (page === 'home') return;
+    const leavingApp = !stack.length || stack[stack.length - 1].page === 'home';
+    runMotion(leavingApp ? MOTION.CLOSE : MOTION.BACK, stepBack, leavingApp ? launchOrigin.current : null);
+  }
+  function stepBack() {
     setStack(s => {
       const n = [...s],
         last = n.pop();
       if (last) {
+        restoreScroll.current = last.scroll || null;
         setPage(last.page);
         setDetail(last.detail);
       } else {
@@ -546,13 +581,25 @@ function App({}) {
     });
   }
   function home() {
-    setPage('home');
-    setStack([]);
-    setDetail(null);
-    setDrawer(false);
-    setShade(false);
-    setShowRecents(false);
+    const leavingApp = page !== 'home';
+    if (!leavingApp && !drawer && !shade && !showRecents) return;
+    runMotion(leavingApp ? MOTION.CLOSE : MOTION.OVERLAY, () => {
+      setPage('home');
+      setStack([]);
+      setDetail(null);
+      setDrawer(false);
+      setShade(false);
+      setShowRecents(false);
+    }, leavingApp ? launchOrigin.current : null);
   }
+  // Recent apps: the chosen app grows out of its card.
+  function openRecent(id, fromElement) {
+    const origin = originOf(fromElement);
+    launchOrigin.current = origin;
+    runMotion(MOTION.OPEN, () => navigateTo(id), origin);
+  }
+  // Drawer, shade and Recent apps open and close with their own slide or fade.
+  const overlay = update => runMotion(MOTION.OVERLAY, update);
   // Back closes whatever sits on top first (shade, drawer, recent apps), then steps back through pages.
   function systemBack() {
     if (sheet.request) {
@@ -560,15 +607,15 @@ function App({}) {
       return;
     }
     if (shade) {
-      setShade(false);
+      overlay(() => setShade(false));
       return;
     }
     if (showRecents) {
-      setShowRecents(false);
+      overlay(() => setShowRecents(false));
       return;
     }
     if (drawer) {
-      setDrawer(false);
+      overlay(() => setDrawer(false));
       return;
     }
     back();
@@ -586,9 +633,7 @@ function App({}) {
     }
   }
   function openNotification(notification) {
-    setShade(false);
-    setLocked(false);
-    go(notification.target.page, notification.target.detail || null);
+    goFromShade(notification.target.page, notification.target.detail || null);
   }
   async function logout() {
     if (loggingOut.current) return;
@@ -904,6 +949,13 @@ function App({}) {
       window.removeEventListener('online', save);
     };
   }, [call?.call?.id]);
+  // Back to a page: put its scroll position back before the browser paints it (and,
+  // during a transition, before the new picture is taken).
+  useLayoutEffect(() => {
+    if (restoreScroll.current === null) return;
+    if (surfaceRef.current) surfaceRef.current.scrollTop = restoreScroll.current;
+    restoreScroll.current = null;
+  }, [page, detail]);
   useSystemBack({
     canGoBack: !!sheet.request || (!locked && (shade || drawer || showRecents || page !== 'home')),
     onBack: systemBack,
@@ -966,7 +1018,7 @@ function App({}) {
   const nextItem = nextAgendaItem(world, clock.getTime());
   return (
     <SheetProvider value={sheet}>
-      <div className={'phone-environment ' + themeClass(world.settings)}>
+      <div className={'phone-environment ' + themeClass(world.settings)} onContextMenu={suppressBrowserMenu}>
         <div
           className={
             'phone-screen' +
@@ -980,7 +1032,7 @@ function App({}) {
               network={device.network}
               battery={device.battery}
               onDark={onWallpaper}
-              onOpenShade={() => setShade(true)}
+              onOpenShade={() => overlay(() => setShade(true))}
             />
           )}
           {(!pwa.online || syncError) && (
@@ -1001,7 +1053,10 @@ function App({}) {
               weather={weather}
               notifications={notifications}
               now={clock.getTime()}
-              onUnlock={() => setLocked(false)}
+              onUnlock={() => {
+                hapticTick();
+                runMotion(MOTION.UNLOCK, () => setLocked(false));
+              }}
               onOpenNotification={openNotification}
             />
           ) : (
@@ -1017,7 +1072,7 @@ function App({}) {
                   badges={badges}
                   chiefName={chiefName}
               chiefLabel={chiefLabel}
-                  onOpenApp={id => go(id)}
+                  onOpenApp={(id, from) => go(id, null, from)}
                   onOpenNext={() =>
                     nextItem.kind === 'meeting'
                       ? go('meeting', nextItem.record)
@@ -1029,8 +1084,8 @@ function App({}) {
                           start_at: nextItem.record.starts_at,
                         })
                   }
-                  onOpenDrawer={() => setDrawer(true)}
-                  onOpenShade={() => setShade(true)}
+                  onOpenDrawer={() => overlay(() => setDrawer(true))}
+                  onOpenShade={() => overlay(() => setShade(true))}
                   notice={
                     notificationSetup && !notificationSetup.registered ? (
                       <NotificationSetupCard
@@ -1042,7 +1097,7 @@ function App({}) {
                   }
                 />
               ) : (
-                <div className="app-surface" key={page + String(detail?.id || '')}>
+                <div className="app-surface" data-screen="" ref={surfaceRef} key={page + String(detail?.id || '')}>
                   {page === 'phone' && (
                     <Calls
                       state={world}
@@ -1334,11 +1389,13 @@ function App({}) {
               )}
               <NavigationBar
                 onWallpaper={onWallpaper}
-                onRecents={() => {
-                  setDrawer(false);
-                  setShade(false);
-                  setShowRecents(v => !v);
-                }}
+                onRecents={() =>
+                  overlay(() => {
+                    setDrawer(false);
+                    setShade(false);
+                    setShowRecents(v => !v);
+                  })
+                }
                 onHome={home}
                 onBack={systemBack}
               />
@@ -1351,23 +1408,17 @@ function App({}) {
               quietHours={quietHours}
               notifications={notifications}
               now={clock.getTime()}
-              onClose={() => setShade(false)}
+              onClose={() => overlay(() => setShade(false))}
               onOpenNotification={openNotification}
               onToggleQuietHours={toggleQuietHours}
-              onLock={() => {
-                setShade(false);
-                setLocked(true);
-              }}
-              onOpenSettings={() => {
-                setShade(false);
-                setLocked(false);
-                go('settings');
-              }}
-              onOpenHistory={() => {
-                setShade(false);
-                setLocked(false);
-                go('activity');
-              }}
+              onLock={() =>
+                runMotion(MOTION.LOCK, () => {
+                  setShade(false);
+                  setLocked(true);
+                })
+              }
+              onOpenSettings={() => goFromShade('settings')}
+              onOpenHistory={() => goFromShade('activity')}
             />
           )}
           {drawer && (
@@ -1375,21 +1426,23 @@ function App({}) {
               badges={badges}
               chiefName={chiefName}
               chiefLabel={chiefLabel}
-              onOpenApp={id => go(id)}
-              onClose={() => setDrawer(false)}
+              onOpenApp={(id, from) => go(id, null, from)}
+              onClose={() => overlay(() => setDrawer(false))}
             />
           )}
           {showRecents && (
             <RecentApps
               recents={recents}
               summaries={recentAppSummaries(world, pending)}
-              onOpen={id => go(id)}
+              onOpen={(id, from) => openRecent(id, from)}
               onCloseApp={id => setRecents(r => r.filter(x => x !== id))}
-              onCloseAll={() => {
-                setRecents([]);
-                setShowRecents(false);
-              }}
-              onDismiss={() => setShowRecents(false)}
+              onCloseAll={() =>
+                overlay(() => {
+                  setRecents([]);
+                  setShowRecents(false);
+                })
+              }
+              onDismiss={() => overlay(() => setShowRecents(false))}
             />
           )}
           {incoming && !call && pwa.online && !syncError && (

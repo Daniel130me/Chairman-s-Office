@@ -8,7 +8,7 @@ const LOCK_NOTIFICATION_LIMIT=4;
 /** Lock screen: clock, weather and the latest notifications. Swipe up (or press the button) to unlock. */
 export function LockScreen({time,dateLabel,weather,notifications,now,onUnlock,onOpenNotification}){
   const swipe=useVerticalSwipe({onSwipeUp:onUnlock});
-  return <div className={styles.lock} {...swipe}>
+  return <div className={styles.lock} data-screen="" {...swipe}>
     <div className={styles.lockClockBlock}>
       <span className={styles.lockDate}>{dateLabel}</span>
       <h1 className={styles.lockClock}>{time}</h1>

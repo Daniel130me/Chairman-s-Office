@@ -57,7 +57,8 @@ test('the Activity timeline is connected to the phone and its recorded sources',
   assert.match(app,/buildActivityFeed/);
   // The pull-down shade links to the full timeline as "Notification history".
   assert.match(app,/Notification history/);
-  assert.match(app,/onOpenHistory=\{\(\)=>\{[^}]*go\('activity'\)/);
+  // It opens the Activity app, through go or goFromShade (which also unlocks the phone).
+  assert.match(app,/onOpenHistory=\{\(\)=>(?:\{[^}]*)?go(?:FromShade)?\('activity'\)/);
   for(const source of ['state.events','state.messages','state.calls','state.meetings','state.economy?.journal','state.operations?.auditLog','state.worldConversationMessages'])assert.ok(feed.includes(source),source);
 });
 

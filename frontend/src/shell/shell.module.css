@@ -11,6 +11,7 @@
    bar sits in that strip, as the real one does, rather than below it: padding it
    down by the inset left an empty band above the bar. */
 .statusBar{flex-shrink:0;height:max(var(--status-bar-height),env(safe-area-inset-top,0px));box-sizing:border-box;padding:0 var(--space-5);display:flex;justify-content:space-between;align-items:center;font-size:var(--text-sm);font-weight:var(--weight-semibold);color:var(--text-on-dark);background:transparent;border:0;width:100%;cursor:pointer;font-family:var(--font-sans)}
+.statusBar{view-transition-name:status-bar}
 .statusBarLight{color:var(--app-ink)}
 .statusLeft,.statusRight{display:flex;align-items:center;gap:6px}
 .batteryText{font-size:var(--text-xs)}
@@ -68,6 +69,7 @@
 
 /* ---- Navigation bar ---- */
 .navigationBar{flex-shrink:0;height:calc(var(--navigation-bar-height) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;display:flex;justify-content:space-around;align-items:center}
+.navigationBar{view-transition-name:nav-bar}
 .navigationOnWallpaper{background:transparent;color:var(--text-on-dark)}
 .navigationOnApp{background:var(--app-toolbar);color:var(--app-ink-2)}
 .navButton{width:33%;height:var(--navigation-bar-height);display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:inherit;cursor:pointer}
@@ -110,9 +112,34 @@
 .drawerSearch input{flex:1;min-width:0;border:0;background:transparent;color:var(--text-on-dark);font-size:var(--text-md);font-family:var(--font-sans)}
 .drawerGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:22px var(--space-2);padding:var(--space-2) var(--space-4) var(--space-6)}
 
+/* Overlays move as view transitions (style.css section 22), each under its own name.
+   Browsers without view transitions get a simple fade in instead. */
+.shade{view-transition-name:shade}
+.drawer{view-transition-name:drawer}
+.recents{view-transition-name:recents}
+@supports not (view-transition-name:none){
+  @media (prefers-reduced-motion:no-preference){
+    .shade,.drawer,.recents{animation:shellEnter .18s ease-out}
+    @keyframes shellEnter{from{opacity:0;transform:translateY(-8px)}}
+  }
+}
+
+/* ---- Press states: icons and cards sink slightly, as on a phone (no colour flash) ---- */
+.appIcon{transition:transform var(--duration-press) var(--ease-standard)}
+.app:active .appIcon{transform:scale(var(--press-scale))}
+.widget,.recentPreview,.notification,.allApps,.pillButton,.historyLink{transition:transform var(--duration-press) var(--ease-standard)}
+.widget:active,.recentPreview:active,.notification:active,.historyLink:active{transform:scale(.97)}
+.allApps:active,.pillButton:active{transform:scale(.95)}
+/* Navigation keys: a soft round highlight behind the key while it is held. */
+.navButton{position:relative}
+.navButton::before{content:'';position:absolute;top:50%;left:50%;width:var(--touch-target);height:var(--touch-target);border-radius:50%;background:currentColor;opacity:0;transform:translate(-50%,-50%) scale(.6);transition:opacity var(--duration-press) var(--ease-standard),transform var(--duration-press) var(--ease-standard)}
+.navButton:active::before{opacity:.14;transform:translate(-50%,-50%) scale(1)}
+/* Recent apps: the cards float in one after another. */
 @media (prefers-reduced-motion:no-preference){
-  .shade,.drawer,.recents{animation:shellEnter .18s ease-out}
-  @keyframes shellEnter{from{opacity:0;transform:translateY(-8px)}}
+  .recentCard{animation:recentCardIn var(--duration-page) var(--ease-emphasized) both}
+  .recentCard:nth-child(2){animation-delay:40ms}
+  .recentCard:nth-child(n+3){animation-delay:80ms}
+  @keyframes recentCardIn{from{opacity:0;transform:translateY(24px) scale(.96)}}
 }
 
 /* ---- Notification setup card (home screen) ---- */

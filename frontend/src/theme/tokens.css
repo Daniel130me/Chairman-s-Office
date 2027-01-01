@@ -66,6 +66,13 @@
   /* Motion */
   --ease-standard:cubic-bezier(.2,0,0,1);
   --duration-short:.16s;
+  --ease-emphasized:cubic-bezier(.05,.7,.1,1); /* decelerating: things arriving on screen */
+  --ease-exit:cubic-bezier(.3,0,.8,.15);       /* accelerating: things leaving the screen */
+  --duration-screen:.34s;  /* an app opening or closing */
+  --duration-page:.28s;    /* a page inside an app, drawer, shade, Recent apps */
+  --duration-leave:.14s;   /* a page leaving, before the next one settles in */
+  --duration-press:.12s;   /* a pressed icon or card settling */
+  --press-scale:.92;       /* how far an app icon sinks when pressed */
 
   /* Colour: shell surfaces sit on the wallpaper, so they are dark glass. */
   --wallpaper:radial-gradient(circle at 78% 22%,#c98b5a 0,#7a4e58 18%,transparent 46%),

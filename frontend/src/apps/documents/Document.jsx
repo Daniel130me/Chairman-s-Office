@@ -44,7 +44,7 @@ export function Document({ d, state, onBack, onMessage, notify }) {
   return (
     <>
       <AppHeader title="Document" back={onBack} compact />
-      <div className="document-paper">
+      <div className="document-paper selectable">
         <div className="paper-heading">
           CHAIRMAN'S OFFICE <small>CONFIDENTIAL</small>
         </div>

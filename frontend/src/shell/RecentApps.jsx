@@ -7,6 +7,7 @@ import styles from './shell.module.css';
 
 /**
  * Recent apps: one card per recently opened app. Tap to return, close one, or close all.
+ * onOpen gets the card's preview, so the app can grow out of it (see shell/motion.js).
  * `summaries` maps app id to its one-line state (see recentAppSummaries).
  */
 export function RecentApps({recents,summaries,onOpen,onCloseApp,onCloseAll,onDismiss}){
@@ -17,7 +18,7 @@ export function RecentApps({recents,summaries,onOpen,onCloseApp,onCloseAll,onDis
         const app=appDefinition(id),summary=previewText(summaries[id]||'');
         return <div key={id} className={styles.recentCard}>
           <span className={styles.recentLabel}><AppGlyph id={id} size="recent"/>{app.name}</span>
-          <button type="button" className={styles.recentPreview} onClick={()=>onOpen(id)} aria-label={`Open ${app.name}`}>
+          <button type="button" className={styles.recentPreview} onClick={event=>onOpen(id,event.currentTarget)} aria-label={`Open ${app.name}`}>
             <span className={styles.recentPreviewTitle}>{app.name}</span>
             {summary&&<span className={styles.recentPreviewLine}>{summary}</span>}
           </button>
