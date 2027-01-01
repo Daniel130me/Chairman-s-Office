@@ -40,3 +40,16 @@ test('a caller gives their reason in their own words, cut only at a word', async
     assert.match(src, /clipText\([a-z]+\.callReason,CALL_REASON_MAX\)/);
   }
 });
+
+// Seen live in a group chat: only the first person answered while background providers were
+// spent, the second "Happy New Year" of the day, a numbered plan, and one chief taking on the CFO's task.
+test('group chats read like colleagues texting and every turn can reach the Chairman', async () => {
+  const src = (await import('node:fs')).readFileSync('lib/autonomous-communications.mjs', 'utf8');
+  const {GROUP_CHAT_RULE} = await import('../lib/autonomous-communications.mjs').catch(() => ({GROUP_CHAT_RULE: null}));
+  const rule = GROUP_CHAT_RULE || src.match(/GROUP_CHAT_RULE='([^']+)'/)[1];
+  assert.match(rule, /never a numbered or bulleted plan/);
+  assert.match(rule, /Do not repeat a greeting or seasonal wish/);
+  assert.match(rule, /Speak only for your own role/);
+  assert.match(src, /repeating it\. '\+GROUP_CHAT_RULE\+'/);
+  assert.match(src, /\{json:true,fallback:null,purpose:'text'\}\n \);\n const reply=typeof raw\?\.reply/);
+});

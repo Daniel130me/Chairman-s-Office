@@ -141,3 +141,30 @@ test('the Chairman’s phone never receives his people’s private lives, but ke
   assert.equal(chairmanSeesEvent('colleague-call-completed'), false);
   assert.deepEqual(chairmanPushKinds(['colleague-message', 'loan-overdue', 'character-decision']), ['loan-overdue']);
 });
+
+// Seen live in Mail and Messages: words written before the in-world rules still said
+// "simulated", carried a made-up meeting link, or opened by reciting the date.
+test('stored character words are sent to the phone in-world, his own words untouched', () => {
+  const full = {
+    messages: [
+      {id: 'a', direction: 'incoming', body: 'It is a nonbinding, simulated engagement worth USD 66,780.82.'},
+      {id: 'b', direction: 'incoming', body: 'Ruth sent the link (https://meet.wata.org/node71-compliance). It is still pending.'},
+      {id: 'c', direction: 'incoming', body: 'Today is Thursday 31 December 2026. I have no appointments for you.'},
+      {id: 'd', direction: 'outgoing', body: 'Is this a simulation? https://example.com'}
+    ],
+    worldConversationMessages: [
+      {id: 'm1', conversation_id: 'g', sender_contact_id: null, body: 'Thoughts?'},
+      {id: 'm2', conversation_id: 'g', sender_contact_id: 'x', body: 'This is only a simulation for now.'}
+    ]
+  };
+  const view = chairmanView(full);
+  const body = id => view.messages.find(m => m.id === id).body;
+  assert.equal(body('a'), 'It is a nonbinding engagement worth USD 66,780.82.');
+  assert.doesNotMatch(body('b'), /https?:|meet\.wata/);
+  assert.equal(body('c'), 'I have no appointments for you.');
+  assert.equal(body('d'), 'Is this a simulation? https://example.com');
+  assert.equal(view.worldConversationMessages.find(m => m.id === 'm2').body, 'This is only a draft for now.');
+  assert.equal(view.worldConversationMessages.find(m => m.id === 'm1').body, 'Thoughts?');
+  // Nothing stored is changed.
+  assert.equal(full.messages[0].body, 'It is a nonbinding, simulated engagement worth USD 66,780.82.');
+});
