@@ -1,4 +1,6 @@
 "use step";
+import {CalendarConflictError} from '../../lib/calendar-events.mjs';
+import {travelClash,tripsAround} from '../../lib/travel-conflicts.mjs';
 import {travelBriefing} from '../../lib/travel-briefing.mjs';
 import {compactPsychology} from '../../lib/prompt-compaction.mjs';
 import {withDateCheck} from '../../lib/date-check.mjs';
@@ -481,6 +483,10 @@ export async function createMeeting(user,data){
  const c=await sql('SELECT id FROM contacts WHERE user_id=$1 AND id=ANY($2::uuid[])',[user.id,selected]);
  if(c.length!==selected.length)throw Error('One or more meeting attendees are unavailable.');
  return transaction(async q=>{
+  // A Boardroom meeting is in person: not while he is away or flying (lib/travel-conflicts.mjs).
+  const startAt=new Date(data.start_at||iso()),minutes=Math.min(120,Math.max(10,Number(data.duration_minutes)||45));
+  const travel=travelClash({start:startAt,end:new Date(startAt.getTime()+minutes*60000),inPerson:true},await tripsAround(q,user.id,startAt,new Date(startAt.getTime()+minutes*60000)));
+  if(travel)throw new CalendarConflictError(travel);
   const meeting=(await q('INSERT INTO meetings(id,user_id,world_id,title,start_at,attendees,duration_minutes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[uid(),user.id,w.id,title,data.start_at||iso(),JSON.stringify(c.map(x=>x.id)),Math.min(120,Math.max(10,Number(data.duration_minutes)||45))]))[0];
   await q('INSERT INTO events(id,user_id,world_id,kind,title,body) VALUES($1,$2,$3,$4,$5,$6)',[uid(),user.id,w.id,'meeting-scheduled',title,'A meeting was scheduled with '+c.length+' participants.']);
   return meeting;
