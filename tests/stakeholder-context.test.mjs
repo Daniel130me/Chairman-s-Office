@@ -57,3 +57,15 @@ test('news calls asking for his direction come only from his own people', () => 
   const src = readFileSync('lib/world-engine.mjs', 'utf8');
   assert.ok(src.includes("const c=owner?.kind==='internal'?owner:t&&chief;"));
 });
+
+test('a stakeholder may not write about themselves as someone else', async () => {
+  const {speaksOfSelf} = await import('../lib/stakeholder-context.mjs');
+  const ruth = {name: 'Ruth Mensah', kind: 'regulator', title: 'Commissioner'};
+  assert.ok(speaksOfSelf('Oluwagbenga, the regulator suggested three times. Tuesday works, so I can lock it in with Ruth.', ruth));
+  assert.ok(speaksOfSelf('Ruth will confirm shortly.', ruth));
+  assert.ok(!speaksOfSelf('Nadia Mensah and I spoke; Tuesday works for me.', ruth));
+  assert.ok(!speaksOfSelf('Oluwagbenga, Tuesday 5 Jan at 10:00 works for me.\nRuth', ruth));
+  assert.ok(!speaksOfSelf('Oluwagbenga, I can do Tuesday 5 Jan at 10:00.', ruth));
+  const src = readFileSync('lib/world-engine.mjs', 'utf8');
+  assert.ok(src.includes('AND character_goal_id IS NULL AND NOT agency_managed'));
+});
