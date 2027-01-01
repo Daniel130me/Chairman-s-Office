@@ -20,8 +20,13 @@ const BOARD_STATUS_LABELS = Object.freeze({
   in_progress: 'In progress',
   concluded: 'Finished'
 });
-function boardStatusLabel(status) {
-  return BOARD_STATUS_LABELS[status] || String(status || '').replace(/[_-]+/g, ' ');
+// A meeting whose time has gone by without it being held or finished reads as such.
+const PAST_BOARD_STATUS_LABELS = Object.freeze({
+  scheduled: 'Not held',
+  in_progress: 'Left open'
+});
+function boardStatusLabel(status, past = false) {
+  return (past && PAST_BOARD_STATUS_LABELS[status]) || BOARD_STATUS_LABELS[status] || String(status || '').replace(/[_-]+/g, ' ');
 }
 
 export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate, onCoordinate, onChooseSlot, onOpen, onChanged, notify }) {
@@ -62,17 +67,20 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
     if (e.status === 'in_progress') return start > now - IN_PROGRESS_GRACE_HOURS * 36e5;
     return end > now;
   };
-  const entries = [...appointments, ...boardMeetings, ...calls].filter(stillAhead).sort(
+  const allEntries = [...appointments, ...boardMeetings, ...calls].sort(
     (a, b) => new Date(a.start_at) - new Date(b.start_at)
   );
+  const entries = allEntries.filter(stillAhead);
   // The week strip, today first; a dot marks each day that has something booked.
   const strip = Array.from({ length: STRIP_DAYS }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
     return { key: dayKey(d), date: d };
   });
-  const bookedDays = new Set(entries.map(e => dayKey(e.start_at)));
-  const onSelectedDay = entries.filter(e => dayKey(e.start_at) === selectedDay);
+  // The chosen day lists everything on it, as a phone calendar does: what already happened
+  // today stays in its place, shown as past, instead of leaving "Nothing booked".
+  const onSelectedDay = allEntries.filter(e => dayKey(e.start_at) === selectedDay);
+  const bookedDays = new Set([...entries, ...onSelectedDay].map(e => dayKey(e.start_at)));
   const later = entries.filter(e => dayKey(e.start_at) > selectedDay);
   const selectedDate = strip.find(d => d.key === selectedDay)?.date || new Date();
   const selectedLabel =
@@ -81,6 +89,7 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
       : selectedDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const renderEntry = entry => {
     const zone = entry.calendarType === 'appointment' ? entry.timezone : null;
+    const past = !stillAhead(entry);
     const status =
       entry.calendarType === 'call'
         ? entry.subject || 'Call'
@@ -88,11 +97,14 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
           ? entry.status === 'confirmed'
             ? 'Confirmed'
             : 'Tentative'
-          : 'Boardroom · ' + boardStatusLabel(entry.status);
+          : 'Boardroom · ' + boardStatusLabel(entry.status, past);
     // A board meeting that has not begun can be moved or called off from here.
-    const changeable = entry.calendarType === 'boardroom' && entry.status === 'scheduled';
+    const changeable = !past && entry.calendarType === 'boardroom' && entry.status === 'scheduled';
     return (
-      <div key={entry.calendarType + ':' + entry.id} className={changeable ? 'agenda-item' : undefined}>
+      <div
+        key={entry.calendarType + ':' + entry.id}
+        className={[changeable && 'agenda-item', past && 'agenda-past'].filter(Boolean).join(' ') || undefined}
+      >
         <button className="agenda-row" onClick={() => entry.calendarType !== 'call' && onOpen(entry)}>
           <div className="agenda-date">
             <b>{calendarDay(entry.start_at, zone, { day: 'numeric' })}</b>
