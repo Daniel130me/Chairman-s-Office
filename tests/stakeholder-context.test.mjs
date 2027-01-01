@@ -67,5 +67,5 @@ test('a stakeholder may not write about themselves as someone else', async () =>
   assert.ok(!speaksOfSelf('Oluwagbenga, Tuesday 5 Jan at 10:00 works for me.\nRuth', ruth));
   assert.ok(!speaksOfSelf('Oluwagbenga, I can do Tuesday 5 Jan at 10:00.', ruth));
   const src = readFileSync('lib/world-engine.mjs', 'utf8');
-  assert.ok(src.includes('AND character_goal_id IS NULL AND NOT agency_managed'));
+  assert.ok(src.includes('AND ${CHAIRMAN_MATTERS} AND updated_at'));
 });
