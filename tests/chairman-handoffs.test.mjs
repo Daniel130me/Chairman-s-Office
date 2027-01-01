@@ -168,3 +168,27 @@ test('stored character words are sent to the phone in-world, his own words untou
   // Nothing stored is changed.
   assert.equal(full.messages[0].body, 'It is a nonbinding, simulated engagement worth USD 66,780.82.');
 });
+
+// Seen live in Grace Okafor's reviews: "the system indicates…", "confidence in reliability
+// data is 0.2", "scored 58 with 4 pieces of evidence".
+test('performance reviews read as HR judgment when shown, other mail untouched', async () => {
+  const {reviewTextProblem} = await import('../lib/hr-review-report.mjs');
+  assert.equal(reviewTextProblem('Confidence in reliability data is 0.2.'), 'JARGON');
+  assert.equal(reviewTextProblem('Reliability scored 58 with 4 pieces of evidence.'), 'JARGON');
+  assert.equal(reviewTextProblem('I am confident Daniel will grow into the role.'), null);
+  const reviewBody = 'Recommendation: Develop\nDaniel has finished one task so far. No promotion or rank eligibility flags are set, and the system indicates insufficient evidence. I suggest we watch another quarter.\n\nWhat the record shows\n- Reliability: 66/100, improving (8 observations)\n- No evidence for other dimensions; confidence in reliability data is 0.2.';
+  const view = chairmanView({
+    messages: [
+      {id: 'r', direction: 'incoming', subject: 'Performance review · Daniel Mercer', body: reviewBody},
+      {id: 'o', direction: 'incoming', subject: 'Cash plan', body: 'Daniel flagged that we need a Q1 forecast.'}
+    ],
+    documents: [{id: 'd', title: 'Performance review · Daniel Mercer', body: reviewBody}, {id: 'x', title: 'Board pack', body: 'Stage gates and flags.'}]
+  });
+  const shown = view.messages.find(m => m.id === 'r').body;
+  assert.doesNotMatch(shown, /the system|flags|confidence|dimensions/);
+  assert.match(shown, /Daniel has finished one task so far\. I suggest we watch another quarter\./);
+  assert.match(shown, /Reliability: 66\/100, improving/);
+  assert.equal(view.messages.find(m => m.id === 'o').body, 'Daniel flagged that we need a Q1 forecast.');
+  assert.doesNotMatch(view.documents.find(d => d.id === 'd').body, /the system/);
+  assert.equal(view.documents.find(d => d.id === 'x').body, 'Stage gates and flags.');
+});
