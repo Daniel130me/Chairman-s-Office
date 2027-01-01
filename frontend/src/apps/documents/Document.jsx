@@ -1,43 +1,40 @@
-import { useState } from "react";
-import RichText from "../../RichText.jsx";
-import { Mail, MessageCircle } from "lucide-react";
-import { api, shortDate } from "../../api.js";
-import { AppHeader } from "../../ui/AppHeader.jsx";
-import {
-  forwardSubject,
-  forwardBody,
-} from "../../../../lib/mail-recipients.mjs";
+import { useState } from 'react';
+import RichText from '../../RichText.jsx';
+import { Mail, MessageCircle } from 'lucide-react';
+import { api, shortDate } from '../../api.js';
+import { AppHeader } from '../../ui/AppHeader.jsx';
+import { forwardSubject, forwardBody } from '../../../../lib/mail-recipients.mjs';
 
 // One document, with its author, and the two things a Chairman does with a report:
 // send it to someone, or ask its author about it.
 export function Document({ d, state, onBack, onMessage, notify }) {
-  const author = state?.contacts.find((c) => c.id === d.contact_id);
+  const author = state?.contacts.find(c => c.id === d.contact_id);
   const [sending, setSending] = useState(false),
-    [to, setTo] = useState(""),
-    [note, setNote] = useState(""),
+    [to, setTo] = useState(''),
+    [note, setNote] = useState(''),
     [busy, setBusy] = useState(false);
   async function send(e) {
     e.preventDefault();
     if (!to || busy) return;
     setBusy(true);
     try {
-      await api("/messages/" + to, {
-        method: "POST",
+      await api('/messages/' + to, {
+        method: 'POST',
         body: {
-          channel: "email",
+          channel: 'email',
           subject: forwardSubject(d.title),
           body: forwardBody({
             note,
-            fromName: author?.name || "The Chairman’s Office",
+            fromName: author?.name || 'The Chairman’s Office',
             sentAt: shortDate(d.created_at),
             subject: d.title,
-            body: d.body,
-          }),
-        },
+            body: d.body
+          })
+        }
       });
       setSending(false);
-      setNote("");
-      notify?.("Document sent by email.");
+      setNote('');
+      notify?.('Document sent by email.');
     } catch (err) {
       notify?.(err.message);
     } finally {
@@ -54,19 +51,15 @@ export function Document({ d, state, onBack, onMessage, notify }) {
         <h2>{d.title}</h2>
         <div className="document-meta">
           {[
-            author
-              ? "By " + author.name + (author.title ? ", " + author.title : "")
-              : null,
+            author ? 'By ' + author.name + (author.title ? ', ' + author.title : '') : null,
             d.kind,
-            shortDate(d.created_at),
+            shortDate(d.created_at)
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(' · ')}
         </div>
         <RichText text={d.body} className="document-rich-text" structured />
-        <div className="document-foot">
-          PRIVATE EXECUTIVE DOCUMENT · CONFIDENTIAL
-        </div>
+        <div className="document-foot">PRIVATE EXECUTIVE DOCUMENT · CONFIDENTIAL</div>
       </div>
       {state && (
         <div className="content-section">
@@ -76,7 +69,7 @@ export function Document({ d, state, onBack, onMessage, notify }) {
                 <span>
                   <MessageCircle />
                 </span>
-                Ask {author.name.split(" ")[0]}
+                Ask {author.name.split(' ')[0]}
               </button>
             )}
             <button onClick={() => setSending(!sending)}>
@@ -91,13 +84,9 @@ export function Document({ d, state, onBack, onMessage, notify }) {
               <h3>Email this document</h3>
               <label>
                 To
-                <select
-                  required
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                >
+                <select required value={to} onChange={e => setTo(e.target.value)}>
                   <option value="">Choose someone</option>
-                  {state.contacts.map((c) => (
+                  {state.contacts.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.name} · {c.title}
                     </option>
@@ -108,16 +97,12 @@ export function Document({ d, state, onBack, onMessage, notify }) {
                 Your note
                 <textarea
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  onChange={e => setNote(e.target.value)}
                   placeholder="e.g. Please review and send me your view by Friday."
                 />
               </label>
-              <button
-                type="submit"
-                className="primary-btn"
-                disabled={busy || !to}
-              >
-                {busy ? "Sending…" : "Send"}
+              <button type="submit" className="primary-btn" disabled={busy || !to}>
+                {busy ? 'Sending…' : 'Send'}
               </button>
             </form>
           )}

@@ -14,7 +14,7 @@ import {sql,one,transaction,uid,iso} from './db.mjs';
 import {ask} from './ai.mjs';
 import {handleCallIntent} from '../../lib/executive-call-intent.mjs';
 import {normalizeMailSubject,replyMailSubject} from '../../lib/mail-rules.mjs';
-import {cleanRecipients,addressedByName,replyAllCc,mailNote} from '../../lib/mail-recipients.mjs';
+import {cleanRecipients,addressedByName,replyAllCc,mailNote,attachmentNote,MAX_ATTACHMENTS} from '../../lib/mail-recipients.mjs';
 
 import {createVapiActionToken} from '../../lib/vapi-action-token.mjs';
 import {failedCallSummary} from '../../lib/call-summary-rules.mjs';
@@ -239,7 +239,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
   return briefing;
 }
 
-export async function message(user,contactId,body,channel='chat',sourceCallId=null,subject=null,{cc=[],bcc=[]}={}){
+export async function message(user,contactId,body,channel='chat',sourceCallId=null,subject=null,{cc=[],bcc=[],attachments=[]}={}){
   body=String(body||'').trim().slice(0,3500);
   if(!body)throw Error('Write a message.');
   if(channel!=='chat'&&channel!=='email')throw Error('Invalid message channel.');
@@ -253,8 +253,11 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
   // Cc and Bcc (lib/mail-recipients.mjs): emails only, to people in his world.
   const everyone=channel==='email'&&(cc?.length||bcc?.length)?await sql('SELECT id,name,title,kind FROM contacts WHERE user_id=$1 AND world_id=$2',[user.id,w.id]):[];
   const recipients=everyone.length?cleanRecipients({to:c.id,cc,bcc},everyone.map(p=>p.id)):{cc:[],bcc:[]};
-  await sql('INSERT INTO messages(id,user_id,world_id,contact_id,direction,channel,body,source_call_id,subject,cc_contact_ids,bcc_contact_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[outgoingId,user.id,w.id,c.id,'outgoing',sourceCallId?'missed-call':channel,body,sourceCallId,mailSubject,recipients.cc,recipients.bcc]);
-  if(recipients.cc.length||recipients.bcc.length)await deliverMailCopies({user,w,to:c,outgoingId,body,mailSubject,recipients,everyone});
+  // Attached documents: his own office's documents only, at most MAX_ATTACHMENTS.
+  const attachedDocs=channel==='email'&&attachments?.length?await sql('SELECT id,title,body FROM documents WHERE user_id=$1 AND id=ANY($2::uuid[]) LIMIT $3',[user.id,[...new Set(attachments)],MAX_ATTACHMENTS]):[];
+  const attachmentIds=attachedDocs.map(d=>d.id);
+  await sql('INSERT INTO messages(id,user_id,world_id,contact_id,direction,channel,body,source_call_id,subject,cc_contact_ids,bcc_contact_ids,attachment_document_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',[outgoingId,user.id,w.id,c.id,'outgoing',sourceCallId?'missed-call':channel,body,sourceCallId,mailSubject,recipients.cc,recipients.bcc,attachmentIds]);
+  if(recipients.cc.length||recipients.bcc.length)await deliverMailCopies({user,w,to:c,outgoingId,body,mailSubject,recipients,everyone,attachmentIds});
   if(sourceCallId&&c.availability&&c.availability!=='available')return {reply:null,delivery:'saved-no-reply'};
   const history=(await sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 12',[user.id,c.id])).reverse();
   // A meeting of several people becomes a Boardroom meeting before the one-to-one calendar flow sees it.
@@ -277,7 +280,7 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
     else{
       // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
       const ccNames=recipients.cc.map(id=>everyone.find(p=>p.id===id)?.name).filter(Boolean);
-      const system=(await characterPrompt(user,c,history,w,{focus:body}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.'+mailNote({role:'to',ccNames}):'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:'');
+      const system=(await characterPrompt(user,c,history,w,{focus:body}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.'+mailNote({role:'to',ccNames})+attachmentNote(attachedDocs):'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:'');
       // No action was queued for this reply, so it may not promise later work (lib/promise-check.mjs).
       const queued=Boolean(handoff||groupMeeting||proposed);
       reply=await withDateCheck(note=>withPromiseCheck(promiseNote=>ask(system+note+promiseNote,
@@ -302,14 +305,14 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
  * engine answers it a few minutes later, as a colleague would); everyone else just
  * knows about it. Bcc people never learn who else got it blind, and never reply.
  */
-async function deliverMailCopies({user,w,to,outgoingId,body,mailSubject,recipients,everyone}){
+async function deliverMailCopies({user,w,to,outgoingId,body,mailSubject,recipients,everyone,attachmentIds=[]}){
   const onEmail=[to,...recipients.cc.map(id=>everyone.find(p=>p.id===id))].filter(Boolean);
   for(const [role,ids] of [['cc',recipients.cc],['bcc',recipients.bcc]])for(const id of ids){
     const person=everyone.find(p=>p.id===id);if(!person)continue;
     const expectsReply=role==='cc'&&addressedByName(body,person,onEmail);
     const copyId=uid();
-    await sql(`INSERT INTO messages(id,user_id,world_id,contact_id,direction,channel,body,subject,cc_contact_ids,bcc_contact_ids,copy_of_message_id,mail_role,reply_expected)
-      VALUES($1,$2,$3,$4,'outgoing','email',$5,$6,$7,$8,$9,$10,$11)`,[copyId,user.id,w.id,id,body,mailSubject,recipients.cc,recipients.bcc,outgoingId,role,expectsReply]);
+    await sql(`INSERT INTO messages(id,user_id,world_id,contact_id,direction,channel,body,subject,cc_contact_ids,bcc_contact_ids,copy_of_message_id,mail_role,reply_expected,attachment_document_ids)
+      VALUES($1,$2,$3,$4,'outgoing','email',$5,$6,$7,$8,$9,$10,$11,$12)`,[copyId,user.id,w.id,id,body,mailSubject,recipients.cc,recipients.bcc,outgoingId,role,expectsReply,attachmentIds]);
     // What they know: the email, who it was for and who was openly copied. A Bcc person
     // also knows they were a blind copy; Cc people never learn of the Bcc.
     const ccNames=recipients.cc.filter(x=>x!==id).map(x=>everyone.find(p=>p.id===x)?.name).filter(Boolean);
@@ -352,7 +355,7 @@ export async function answerLateMessage(userId,outgoing){
   let reply=calendarAction?.reply||null;
   if(!reply){
     // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
-    const system=(await characterPrompt(user,c,history,w,{focus:outgoing.body}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.'+mailNote(mail.note):'')+(mail.role==='cc'?'':' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine.')+' Never mention technical problems.';
+    const system=(await characterPrompt(user,c,history,w,{focus:outgoing.body}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.'+mailNote(mail.note)+attachmentNote(mail.attachments):'')+(mail.role==='cc'?'':' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine.')+' Never mention technical problems.';
     reply=await withDateCheck(note=>withPromiseCheck(promiseNote=>ask(system+note+promiseNote,
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
       // Still the Chairman's own text or email, answered late: same providers as a live reply.
@@ -366,14 +369,15 @@ export async function answerLateMessage(userId,outgoing){
 /** Who else is on an email answered late, as the answerer sees it (lib/mail-recipients.mjs). */
 async function lateMailContext(userId,outgoing){
   const cc=outgoing.cc_contact_ids||[];
-  if(outgoing.channel!=='email'||(!cc.length&&!outgoing.copy_of_message_id))return {role:'to',note:{role:'to'},replyCc:[]};
+  const attachments=outgoing.channel==='email'&&outgoing.attachment_document_ids?.length?await sql('SELECT id,title,body FROM documents WHERE user_id=$1 AND id=ANY($2::uuid[])',[userId,outgoing.attachment_document_ids]):[];
+  if(outgoing.channel!=='email'||(!cc.length&&!outgoing.copy_of_message_id))return {role:'to',note:{role:'to'},replyCc:[],attachments};
   const primary=outgoing.copy_of_message_id?await one('SELECT contact_id FROM messages WHERE id=$1 AND user_id=$2',[outgoing.copy_of_message_id,userId]):{contact_id:outgoing.contact_id};
   const toId=primary?.contact_id||outgoing.contact_id;
   const people=await sql('SELECT id,name FROM contacts WHERE user_id=$1 AND id=ANY($2::uuid[])',[userId,[toId,...cc]]);
   const name=id=>people.find(p=>p.id===id)?.name;
   const role=outgoing.mail_role==='cc'?'cc':'to';
   const ccNames=cc.filter(id=>id!==outgoing.contact_id).map(name).filter(Boolean);
-  return {role,note:{role,toName:name(toId)||'',ccNames},replyCc:replyAllCc({replierId:outgoing.contact_id,toId,ccIds:cc})};
+  return {role,note:{role,toName:name(toId)||'',ccNames},replyCc:replyAllCc({replierId:outgoing.contact_id,toId,ccIds:cc}),attachments};
 }
 export async function sendGroupMessage(user,conversationId,body){return sendWorldMessage(user,conversationId,body);}
 export async function makeInvite(user,contactId){const c=await one('SELECT * FROM contacts WHERE id=$1 AND user_id=$2',[contactId,user.id]);const w=await one('SELECT * FROM worlds WHERE user_id=$1',[user.id]);if(!c||!w)throw Error('Contact unavailable');return one('INSERT INTO invites(id,user_id,world_id,contact_id,kind,subject,preview,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()) RETURNING *',[uid(),user.id,w.id,c.id,'requested',`Incoming call · ${c.name}`,`${c.name} is available to speak.`]);}

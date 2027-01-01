@@ -1096,6 +1096,7 @@ function App({}) {
                       onBack={back}
                       onChange={reload}
                       notify={notify}
+                      onOpenDocument={d => go('document', d)}
                     />
                   )}
                   {page === 'conversation' && (

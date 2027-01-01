@@ -1,62 +1,77 @@
-import { useState } from "react";
-import { previewText } from "../../rich-text.mjs";
-import { Plus, Mail as MailIcon } from "lucide-react";
-import { api, shortTime } from "../../api.js";
-import { AppHeader } from "../../ui/AppHeader.jsx";
-import { Avatar } from "../../ui/Avatar.jsx";
-import { Empty } from "../../ui/Empty.jsx";
-import { revealOnMount } from "../../ui/reveal.js";
+import { useState } from 'react';
+import { previewText } from '../../rich-text.mjs';
+import { Plus, Mail as MailIcon, Search, Paperclip } from 'lucide-react';
+import { api, shortTime } from '../../api.js';
+import { AppHeader } from '../../ui/AppHeader.jsx';
+import { Avatar } from '../../ui/Avatar.jsx';
+import { Empty } from '../../ui/Empty.jsx';
+import { revealOnMount } from '../../ui/reveal.js';
 export function MailApp({ state, onBack, onOpen, onChange, notify }) {
-  const [folder, setFolder] = useState("inbox"),
+  const [folder, setFolder] = useState('inbox'),
     [compose, setCompose] = useState(false),
-    [contactId, setContactId] = useState(state.contacts[0]?.id || ""),
-    [subject, setSubject] = useState(""),
-    [body, setBody] = useState(""),
+    [contactId, setContactId] = useState(state.contacts[0]?.id || ''),
+    [subject, setSubject] = useState(''),
+    [body, setBody] = useState(''),
     [cc, setCc] = useState([]),
     [bcc, setBcc] = useState([]),
     [showCopies, setShowCopies] = useState(false),
+    [attachments, setAttachments] = useState([]),
+    [q, setQ] = useState(''),
     [busy, setBusy] = useState(false);
   // Selected options of a multi-select, as contact ids.
-  const picked = (e) => [...e.target.selectedOptions].map((o) => o.value);
-  const others = state.contacts.filter((c) => c.id !== contactId);
-  const emails = (state.messages || []).filter((m) => m.channel === "email");
+  const picked = e => [...e.target.selectedOptions].map(o => o.value);
+  const others = state.contacts.filter(c => c.id !== contactId);
+  const emails = (state.messages || []).filter(m => m.channel === 'email');
   // One row per email, newest first, like any mail app; opening it shows the conversation.
-  const people = new Map(state.contacts.map((c) => [c.id, c]));
+  const people = new Map(state.contacts.map(c => [c.id, c]));
   const rows = emails
     // Sent shows each email once: the Cc and Bcc copies live in those people's threads.
-    .filter((m) =>
-      folder === "inbox"
-        ? m.direction === "incoming"
-        : m.direction === "outgoing" && !m.copy_of_message_id,
+    // Archive holds what he filed away; it leaves the Inbox.
+    .filter(m =>
+      folder === 'archive'
+        ? m.archived_at && !m.copy_of_message_id
+        : folder === 'inbox'
+          ? m.direction === 'incoming' && !m.archived_at
+          : m.direction === 'outgoing' && !m.copy_of_message_id
     )
-    .map((m) => ({ message: m, contact: people.get(m.contact_id) }))
-    .filter((r) => r.contact)
-    .sort(
-      (a, b) => new Date(b.message.created_at) - new Date(a.message.created_at),
-    );
+    .map(m => ({ message: m, contact: people.get(m.contact_id) }))
+    .filter(r => r.contact)
+    // Search by person, subject or text, like any mail app.
+    .filter(
+      r =>
+        !q.trim() ||
+        [r.contact.name, r.message.subject, r.message.body].some(v =>
+          String(v || '')
+            .toLowerCase()
+            .includes(q.trim().toLowerCase())
+        )
+    )
+    .sort((a, b) => new Date(b.message.created_at) - new Date(a.message.created_at));
   async function send(e) {
     e.preventDefault();
     if (!contactId || !subject.trim() || !body.trim() || busy) return;
     setBusy(true);
     try {
-      await api("/messages/" + contactId, {
-        method: "POST",
+      await api('/messages/' + contactId, {
+        method: 'POST',
         body: {
           body,
           subject,
-          channel: "email",
-          cc: cc.filter((id) => id !== contactId),
-          bcc: bcc.filter((id) => id !== contactId && !cc.includes(id)),
-        },
+          channel: 'email',
+          cc: cc.filter(id => id !== contactId),
+          bcc: bcc.filter(id => id !== contactId && !cc.includes(id)),
+          attachments
+        }
       });
-      setBody("");
-      setSubject("");
+      setBody('');
+      setSubject('');
       setCc([]);
       setBcc([]);
       setShowCopies(false);
+      setAttachments([]);
       setCompose(false);
       await onChange();
-      notify("Email sent.");
+      notify('Email sent.');
     } catch (e) {
       notify(e.message);
     } finally {
@@ -72,7 +87,7 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
           <button
             className="icon-circle"
             onClick={() => setCompose(!compose)}
-            aria-label={compose ? "Close new email" : "Write an email"}
+            aria-label={compose ? 'Close new email' : 'Write an email'}
             aria-expanded={compose}
           >
             <Plus />
@@ -80,33 +95,25 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
         }
       />
       <div className="segments" role="tablist">
-        {["inbox", "sent"].map((name) => (
+        {['inbox', 'sent', 'archive'].map(name => (
           <button
             key={name}
             role="tab"
             aria-selected={folder === name}
-            className={folder === name ? "active" : ""}
+            className={folder === name ? 'active' : ''}
             onClick={() => setFolder(name)}
           >
-            {name === "inbox" ? "Inbox" : "Sent"}
+            {name === 'inbox' ? 'Inbox' : name === 'sent' ? 'Sent' : 'Archive'}
           </button>
         ))}
       </div>
       {compose && (
-        <form
-          ref={revealOnMount}
-          className="form-card"
-          aria-busy={busy}
-          onSubmit={send}
-        >
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={send}>
           <h3>Compose email</h3>
           <label>
             To
-            <select
-              value={contactId}
-              onChange={(e) => setContactId(e.target.value)}
-            >
-              {state.contacts.map((c) => (
+            <select value={contactId} onChange={e => setContactId(e.target.value)}>
+              {state.contacts.map(c => (
                 <option key={c.id} value={c.id}>
                   {c.name} · {c.title}
                 </option>
@@ -117,12 +124,8 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
             <>
               <label>
                 Cc <small>(copied openly; up to 5)</small>
-                <select
-                  multiple
-                  value={cc}
-                  onChange={(e) => setCc(picked(e).slice(0, 5))}
-                >
-                  {others.map((c) => (
+                <select multiple value={cc} onChange={e => setCc(picked(e).slice(0, 5))}>
+                  {others.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.name} · {c.title}
                     </option>
@@ -134,17 +137,17 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
                 <select
                   multiple
                   value={bcc}
-                  onChange={(e) =>
+                  onChange={e =>
                     setBcc(
                       picked(e)
-                        .filter((id) => !cc.includes(id))
-                        .slice(0, 5),
+                        .filter(id => !cc.includes(id))
+                        .slice(0, 5)
                     )
                   }
                 >
                   {others
-                    .filter((c) => !cc.includes(c.id))
-                    .map((c) => (
+                    .filter(c => !cc.includes(c.id))
+                    .map(c => (
                       <option key={c.id} value={c.id}>
                         {c.name} · {c.title}
                       </option>
@@ -153,50 +156,47 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
               </label>
             </>
           ) : (
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => setShowCopies(true)}
-            >
+            <button type="button" className="link-btn" onClick={() => setShowCopies(true)}>
               Add Cc / Bcc
             </button>
           )}
           <label>
             Subject
-            <input
-              required
-              maxLength={180}
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-            />
+            <input required maxLength={180} value={subject} onChange={e => setSubject(e.target.value)} />
           </label>
           <label>
             Message
-            <textarea
-              required
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-            />
+            <textarea required value={body} onChange={e => setBody(e.target.value)} />
           </label>
-          <button
-            type="submit"
-            className="primary-btn"
-            disabled={busy || !contactId}
-          >
-            {busy ? "Sending…" : "Send email"}
+          {(state.documents || []).length > 0 && (
+            <label>
+              Attach documents <small>(up to 3)</small>
+              <select multiple value={attachments} onChange={e => setAttachments(picked(e).slice(0, 3))}>
+                {state.documents.map(d => (
+                  <option key={d.id} value={d.id}>
+                    {d.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="submit" className="primary-btn" disabled={busy || !contactId}>
+            {busy ? 'Sending…' : 'Send email'}
           </button>
         </form>
       )}
+      <div className="searchbox">
+        <Search size={20} />
+        <input placeholder="Search mail" value={q} onChange={e => setQ(e.target.value)} />
+      </div>
       <div className="list-area">
         {rows.map(({ message, contact }) => {
-          const unread = message.direction === "incoming" && !message.read_at;
+          const unread = message.direction === 'incoming' && !message.read_at;
           return (
             <button
               key={message.id}
               className="contact-row message-row mail-row"
-              onClick={() =>
-                onOpen({ ...contact, mailSubject: message.subject || "" })
-              }
+              onClick={() => onOpen({ ...contact, mailSubject: message.subject || '' })}
             >
               <Avatar name={contact.name} />
               <div className="row-copy">
@@ -204,12 +204,9 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
                   <strong>{contact.name}</strong>
                   <small>{shortTime(message.created_at)}</small>
                 </div>
-                <small
-                  className={
-                    "ellipsis mail-subject" + (unread ? " unread" : "")
-                  }
-                >
-                  {message.subject || "No subject"}
+                <small className={'ellipsis mail-subject' + (unread ? ' unread' : '')}>
+                  {message.attachment_document_ids?.length > 0 && <Paperclip size={12} aria-label="Has attachments" />}{' '}
+                  {message.subject || 'No subject'}
                 </small>
                 <small className="ellipsis">{previewText(message.body)}</small>
               </div>
@@ -219,7 +216,15 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
         })}
         {!rows.length && (
           <Empty
-            title={folder === "inbox" ? "No mail" : "No sent mail"}
+            title={
+              q.trim()
+                ? 'No matching mail'
+                : folder === 'inbox'
+                  ? 'No mail'
+                  : folder === 'sent'
+                    ? 'No sent mail'
+                    : 'Nothing archived'
+            }
             icon={MailIcon}
           />
         )}
