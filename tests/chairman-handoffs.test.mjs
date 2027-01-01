@@ -192,3 +192,11 @@ test('performance reviews read as HR judgment when shown, other mail untouched',
   assert.doesNotMatch(view.documents.find(d => d.id === 'd').body, /the system/);
   assert.equal(view.documents.find(d => d.id === 'x').body, 'Stage gates and flags.');
 });
+
+// Seen live after the first clean-up: "…considered. once sufficient data…" and "The nature eliminates…".
+test('cleaned text still reads as whole sentences', async () => {
+  const {withoutReviewJargon} = await import('../lib/hr-review-report.mjs');
+  const {keepInWorld} = await import('../lib/human-voice.mjs');
+  assert.equal(withoutReviewJargon('Watch the remaining dimensions; once data is in, we revisit.'), 'Once data is in, we revisit.');
+  assert.equal(keepInWorld('Risk: The simulated nature eliminates exposure.'), 'Risk: The draft status eliminates exposure.');
+});
