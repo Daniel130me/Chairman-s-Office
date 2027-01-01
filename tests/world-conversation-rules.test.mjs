@@ -15,3 +15,19 @@ test('a group reply reads as a text: no list markers, at most four sentences', a
   assert.equal(groupChatText('Agreed, I will send it tonight.'), 'Agreed, I will send it tonight.');
   assert.equal(groupChatText('USD 4.5 million is fine. Go ahead.'), 'USD 4.5 million is fine. Go ahead.');
 });
+
+// Seen live: Nadia repeated Tunde's answer almost word for word.
+test('the next person in a group is told who already answered the Chairman', async () => {
+  const {earlierGroupAnswersRule} = await import('../lib/world-conversation-rules.mjs');
+  const history = [
+    {sender_contact_id: null, sender_name: 'Chairman', body: 'Earlier question'},
+    {sender_contact_id: 'n', sender_name: 'Nadia Mensah', body: 'Old answer'},
+    {sender_contact_id: null, sender_name: 'Chairman', body: 'Helix is after our engineers.'},
+    {sender_contact_id: 't', sender_name: 'Tunde Adebayo', body: 'Plan'}
+  ];
+  const rule = earlierGroupAnswersRule(history);
+  assert.match(rule, /^Tunde Adebayo already answered this\. Do not restate/);
+  assert.doesNotMatch(rule, /Nadia/);
+  assert.equal(earlierGroupAnswersRule(history.slice(0, 3)), '');
+  assert.equal(earlierGroupAnswersRule(undefined), '');
+});
