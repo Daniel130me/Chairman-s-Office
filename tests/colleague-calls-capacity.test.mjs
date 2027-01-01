@@ -154,3 +154,12 @@ test('the call transcript keeps full lines too', async () => {
   const parsed = parseCallDialogue({outcome: 'completed', turns: [{speaker: 'caller', body: 'Which slots?'}, {speaker: 'recipient', body: long}]});
   assert.equal(parsed.turns[1].body, long);
 });
+
+test('a call the AI answers nothing for is retried, spaced out, for a limited time', async () => {
+  const {retrySilentCall, AI_SILENT_PATIENCE_HOURS} = await import('../lib/colleague-calls.mjs');
+  const due = '2027-01-01T09:00:00Z';
+  assert.ok(retrySilentCall({due_at: due}, Date.parse(due) + 3600_000));
+  assert.ok(!retrySilentCall({due_at: due}, Date.parse(due) + (AI_SILENT_PATIENCE_HOURS + 1) * 3600_000));
+  const src = readFileSync('lib/colleague-calls.mjs', 'utf8');
+  assert.ok(src.includes("if(!result&&!turns.length){console.warn('[Call] AI silent before the first line')"));
+});
