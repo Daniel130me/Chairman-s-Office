@@ -72,14 +72,14 @@ export function Document({ d, state, onBack, onMessage, notify }) {
                 <span>
                   <MessageCircle />
                 </span>
-                Ask {author.name.split(' ')[0]}
+                <small>Ask {author.name.split(' ')[0]}</small>
               </button>
             )}
             <button onClick={() => setSending(!sending)}>
               <span>
                 <Mail />
               </span>
-              Email it
+              <small>Email it</small>
             </button>
           </div>
           {sending && (

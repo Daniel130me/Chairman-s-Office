@@ -319,8 +319,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .contact-profile h2{margin:var(--space-4) 0 var(--space-1);font-size:var(--text-2xl);font-weight:var(--weight-semibold);letter-spacing:-.4px;overflow-wrap:anywhere}
 .contact-profile p{margin:0;color:var(--app-ink-2);font-size:var(--text-md)}
 .contact-profile>span:last-child{margin-top:var(--space-1);color:var(--app-ink-3);font-size:var(--text-sm)}
-.contact-shortcuts{display:flex;justify-content:center;gap:var(--space-8);margin:var(--space-2) 0 var(--space-5)}
-.contact-shortcuts button{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);background:none;color:var(--app-ink-2);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+/* Round action buttons in equal columns: they share the width on any phone, never spill
+   off the sides, and a label that cannot fit ends in an ellipsis instead of breaking. */
+.contact-shortcuts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,var(--shortcut-max));justify-content:center;column-gap:var(--space-2);margin:var(--space-2) 0 var(--space-5);--shortcut-max:88px}
+.contact-shortcuts button{width:100%;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:var(--space-2);background:none;color:var(--app-ink-2);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.contact-shortcuts button>span{flex-shrink:0}
+.contact-shortcuts button small{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:inherit;color:inherit}
 .contact-shortcuts button span{width:56px;height:56px;border-radius:50%;background:var(--app-accent-soft);color:var(--app-accent-ink);display:flex;align-items:center;justify-content:center}
 .dialer{text-align:center;padding:var(--space-4) var(--space-6)}
 .dialer>p{color:var(--app-ink-2);font-size:var(--text-sm)}
@@ -370,11 +374,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .month-card{margin:0 var(--app-gutter) var(--space-3);padding:var(--space-4) var(--space-3);border-radius:var(--radius-card);background:var(--app-card);box-shadow:var(--app-shadow)}
 .month-card>p{margin:0 var(--space-1) var(--space-3);font-size:var(--text-md);font-weight:var(--weight-semibold)}
 .week-strip{display:flex;justify-content:space-between;gap:2px}
-.week-strip span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:var(--space-2) 0;border-radius:var(--radius-pill)}
+/* Each day is a button: the chosen one filled, today in the accent colour, a dot when booked. */
+.week-strip button{flex:1;min-width:0;min-height:var(--touch-target);display:flex;flex-direction:column;align-items:center;gap:4px;padding:var(--space-2) 0 6px;border-radius:var(--radius-pill);background:transparent;color:var(--app-ink)}
+.week-strip button:active{background:var(--app-card-pressed)}
 .week-strip small{color:var(--app-ink-2);font-size:var(--text-xs)}
 .week-strip b{font-size:var(--text-md);font-weight:var(--weight-semibold)}
-.week-strip .today{background:var(--app-accent);color:var(--app-on-accent)}
-.week-strip .today small{color:inherit;opacity:.85}
+.week-strip .today:not(.selected) b,.week-strip .today:not(.selected) small{color:var(--app-accent-ink)}
+.week-strip .selected{background:var(--app-accent);color:var(--app-on-accent)}
+.week-strip .selected small{color:inherit;opacity:.85}
+.day-dot{width:5px;height:5px;border-radius:50%;background:transparent}
+.day-dot.on{background:var(--app-accent)}
+.week-strip .selected .day-dot.on{background:var(--app-on-accent)}
+.day-empty{margin:0 var(--space-1) var(--space-2)}
 
 .meeting-app{height:100%;display:flex;flex-direction:column;background:var(--app-bg)}
 .meeting-top{flex-shrink:0;display:flex;align-items:center;gap:var(--space-2);min-height:var(--toolbar-height);padding:var(--space-2) var(--space-2) var(--space-2) var(--space-1);border-bottom:1px solid var(--app-line);background:var(--app-toolbar)}
@@ -702,7 +713,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .finance-total h2{font-size:var(--text-2xl)}
   .activity-stat{padding:var(--space-2) 7px}
   .activity-stat strong{font-size:var(--text-lg)}
-  .contact-shortcuts{gap:var(--space-5)}
   .document-paper{padding-inline:var(--space-4)}
 }
 @media (max-width:420px){
@@ -956,3 +966,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 /* The Find pill shows focus as a whole, not as a ring around the bare field inside it. */
 .app-surface .chip-filter input:focus-visible{outline:none}
 .chip-filter:focus-within{box-shadow:0 0 0 2px var(--app-accent)}
+/* New meeting: date and time on one labelled line, a short note, then who is invited. */
+.app-surface input.compose-title{font-size:var(--text-lg);font-weight:var(--weight-semibold)}
+.compose-field{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:56px;border-bottom:1px solid var(--app-line);color:var(--app-ink-2);font-size:var(--text-md)}
+.app-surface .compose-field input{flex:0 1 auto;min-width:0;width:auto;margin:0;padding:var(--space-2) 0;border:0;background:transparent;color:var(--app-ink);font-size:var(--text-md);text-align:right}
+.compose-note{margin:var(--space-1) 0 var(--space-2);color:var(--app-ink-3);font-size:var(--text-sm)}

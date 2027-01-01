@@ -38,25 +38,25 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onEmail, onVo
           <span>
             <Phone />
           </span>
-          Call
+          <small>Call</small>
         </button>
         <button onClick={onMessage}>
           <span>
             <MessageCircle />
           </span>
-          Message
+          <small>Message</small>
         </button>
         <button onClick={onEmail}>
           <span>
             <Mail />
           </span>
-          Email
+          <small>Email</small>
         </button>
         <button onClick={() => setEdit(!edit)}>
           <span>
             <Headphones />
           </span>
-          Voice
+          <small>Voice</small>
         </button>
       </div>
       <div className="detail-section">

@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import RichText from '../../RichText.jsx';
 import { meetingProposalChoices } from '../../calendar-proposals.mjs';
-import { CalendarDays, ChevronRight, Plus } from 'lucide-react';
-import { localMeetingTime, calendarTime, calendarDay } from './calendar-time.js';
+import { ChevronRight, Plus } from 'lucide-react';
+import { calendarTime, calendarDay, dayKey } from './calendar-time.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
-import { Empty } from '../../ui/Empty.jsx';
-import { Primary } from '../../ui/Primary.jsx';
 import { upcomingCalls } from '../../shell/home-data.js';
 import { CalendarChange } from './CalendarChange.jsx';
+import { NewMeeting } from './NewMeeting.jsx';
 /** A board meeting with no recorded length is taken to last this long. */
 const DEFAULT_MEETING_MINUTES = 60;
 /** A meeting still marked in progress this long after its start has been left open, not held. */
 const IN_PROGRESS_GRACE_HOURS = 6;
+/** Days shown in the week strip, starting today. */
+const STRIP_DAYS = 7;
 
 // Board meeting statuses are stored as codes; the diary shows them as plain words.
 const BOARD_STATUS_LABELS = Object.freeze({
@@ -24,12 +25,8 @@ function boardStatusLabel(status) {
 }
 
 export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, onOpen, onChanged, notify }) {
-  const [form, setForm] = useState(false),
-    [title, setTitle] = useState('Executive leadership review'),
-    [date, setDate] = useState(localMeetingTime()),
-    [attendees, setAttendees] = useState([]),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
+  const [creating, setCreating] = useState(false),
+    [selectedDay, setSelectedDay] = useState(() => dayKey(new Date())),
     [proposalError, setProposalError] = useState(''),
     [selectingId, setSelectingId] = useState(''),
     [coordinatingId, setCoordinatingId] = useState('');
@@ -61,6 +58,51 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
   const entries = [...appointments, ...boardMeetings, ...calls].filter(stillAhead).sort(
     (a, b) => new Date(a.start_at) - new Date(b.start_at)
   );
+  // The week strip, today first; a dot marks each day that has something booked.
+  const strip = Array.from({ length: STRIP_DAYS }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    return { key: dayKey(d), date: d };
+  });
+  const bookedDays = new Set(entries.map(e => dayKey(e.start_at)));
+  const onSelectedDay = entries.filter(e => dayKey(e.start_at) === selectedDay);
+  const later = entries.filter(e => dayKey(e.start_at) > selectedDay);
+  const selectedDate = strip.find(d => d.key === selectedDay)?.date || new Date();
+  const selectedLabel =
+    selectedDay === strip[0].key
+      ? 'Today'
+      : selectedDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const renderEntry = entry => {
+    const zone = entry.calendarType === 'appointment' ? entry.timezone : null;
+    const status =
+      entry.calendarType === 'call'
+        ? entry.subject || 'Call'
+        : entry.calendarType === 'appointment'
+          ? entry.status === 'confirmed'
+            ? 'Confirmed'
+            : 'Tentative'
+          : 'Boardroom · ' + boardStatusLabel(entry.status);
+    // A board meeting that has not begun can be moved or called off from here.
+    const changeable = entry.calendarType === 'boardroom' && entry.status === 'scheduled';
+    return (
+      <div key={entry.calendarType + ':' + entry.id} className={changeable ? 'agenda-item' : undefined}>
+        <button className="agenda-row" onClick={() => entry.calendarType !== 'call' && onOpen(entry)}>
+          <div className="agenda-date">
+            <b>{calendarDay(entry.start_at, zone, { day: 'numeric' })}</b>
+            <small>{calendarDay(entry.start_at, zone, { month: 'short' })}</small>
+          </div>
+          <div>
+            <b>{entry.title}</b>
+            <small>
+              {calendarTime(entry.start_at, zone)} · {status}
+            </small>
+          </div>
+          <ChevronRight size={19} />
+        </button>
+        {changeable && <CalendarChange kind="boardroom" item={entry} onChanged={onChanged} notify={notify} />}
+      </div>
+    );
+  };
   async function coordinate(proposal) {
     if (coordinatingId) return;
     setProposalError('');
@@ -85,42 +127,48 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
       setSelectingId('');
     }
   }
+  if (creating) return <NewMeeting state={state} onCreate={onCreate} onClose={() => setCreating(false)} />;
   return (
     <>
       <AppHeader
         title="Calendar"
         back={onBack}
         action={
-          <button
-            className="icon-circle"
-            onClick={() => setForm(!form)}
-            aria-label={form ? 'Close new meeting' : 'Schedule a meeting'}
-            aria-expanded={form}
-          >
+          <button className="icon-circle" onClick={() => setCreating(true)} aria-label="New meeting">
             <Plus />
           </button>
         }
       />
       <div className="month-card">
-        <p>
-          {new Date().toLocaleDateString(undefined, {
-            month: 'long',
-            year: 'numeric'
-          })}
-        </p>
-        <div className="week-strip">
-          {Array.from({ length: 7 }, (_, i) => {
-            const d = new Date();
-            d.setDate(d.getDate() + i);
-            return (
-              <span className={i === 0 ? 'today' : ''} key={i}>
-                <small>{d.toLocaleDateString(undefined, { weekday: 'short' })}</small>
-                <b>{d.getDate()}</b>
-              </span>
-            );
-          })}
+        <p>{selectedDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
+        <div className="week-strip" role="radiogroup" aria-label="Day">
+          {strip.map(({ key, date }, i) => (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={key === selectedDay}
+              aria-label={date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + (bookedDays.has(key) ? ', has meetings' : '')}
+              className={(key === selectedDay ? 'selected' : '') + (i === 0 ? ' today' : '')}
+              key={key}
+              onClick={() => setSelectedDay(key)}
+            >
+              <small>{date.toLocaleDateString(undefined, { weekday: 'short' })}</small>
+              <b>{date.getDate()}</b>
+              <i className={bookedDays.has(key) ? 'day-dot on' : 'day-dot'} aria-hidden="true" />
+            </button>
+          ))}
         </div>
       </div>
+      <div className="content-section">
+        <h3>{selectedLabel}</h3>
+        {onSelectedDay.length ? onSelectedDay.map(renderEntry) : <p className="muted day-empty">Nothing booked.</p>}
+      </div>
+      {later.length > 0 && (
+        <div className="content-section">
+          <h3>Coming up</h3>
+          {later.map(renderEntry)}
+        </div>
+      )}
       {proposals.length > 0 && (
         <div className="content-section">
           <div className="section-heading">
@@ -218,107 +266,6 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
           })}
         </div>
       )}
-      {form && (
-        <form
-          className="form-card"
-          aria-busy={busy}
-          onSubmit={async e => {
-            e.preventDefault();
-            if (busy || !attendees.length) return;
-            setError('');
-            if (!title.trim() || !Number.isFinite(Date.parse(date)) || Date.parse(date) <= Date.now()) {
-              setError('Enter a meeting title and a future date and time.');
-              return;
-            }
-            setBusy(true);
-            try {
-              await onCreate({
-                title: title.trim(),
-                start_at: new Date(date).toISOString(),
-                attendees
-              });
-              setForm(false);
-            } catch (e) {
-              setError(e.message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <h3>Schedule a boardroom meeting</h3>
-          <label>
-            Meeting title
-            <input required maxLength={160} value={title} onChange={e => setTitle(e.target.value)} />
-          </label>
-          <label>
-            Date and time
-            <input type="datetime-local" required value={date} onChange={e => setDate(e.target.value)} />
-          </label>
-          <p className="field-title">Attendees</p>
-          <div className="chips">
-            {state.contacts.map(c => (
-              <button
-                type="button"
-                key={c.id}
-                aria-pressed={attendees.includes(c.id)}
-                className={attendees.includes(c.id) ? 'selected' : ''}
-                onClick={() => setAttendees(a => (a.includes(c.id) ? a.filter(x => x !== c.id) : [...a, c.id]))}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-          {error && (
-            <p className="form-feedback error" role="alert">
-              {error}
-            </p>
-          )}
-          <Primary type="submit" disabled={busy || !attendees.length}>
-            {busy ? 'Scheduling…' : 'Schedule meeting'}
-          </Primary>
-          <button type="button" className="form-secondary" disabled={busy} onClick={() => setForm(false)}>
-            Cancel
-          </button>
-        </form>
-      )}
-      <div className="content-section">
-        <h3>Upcoming</h3>
-        {entries.length ? (
-          entries.map(entry => {
-            const zone = entry.calendarType === 'appointment' ? entry.timezone : null;
-            const status =
-              entry.calendarType === 'call'
-                ? entry.subject || 'Call'
-                : entry.calendarType === 'appointment'
-                  ? entry.status === 'confirmed'
-                    ? 'Confirmed'
-                    : 'Tentative'
-                  : 'Boardroom · ' + boardStatusLabel(entry.status);
-            // A board meeting that has not begun can be moved or called off from here.
-            const changeable = entry.calendarType === 'boardroom' && entry.status === 'scheduled';
-            return (
-              <div key={entry.calendarType + ':' + entry.id} className={changeable ? 'agenda-item' : undefined}>
-                <button className="agenda-row" onClick={() => entry.calendarType !== 'call' && onOpen(entry)}>
-                  <div className="agenda-date">
-                    <b>{calendarDay(entry.start_at, zone, { day: 'numeric' })}</b>
-                    <small>{calendarDay(entry.start_at, zone, { month: 'short' })}</small>
-                  </div>
-                  <div>
-                    <b>{entry.title}</b>
-                    <small>
-                      {calendarTime(entry.start_at, zone)} · {status}
-                    </small>
-                  </div>
-                  <ChevronRight size={19} />
-                </button>
-                {changeable && <CalendarChange kind="boardroom" item={entry} onChanged={onChanged} notify={notify} />}
-              </div>
-            );
-          })
-        ) : (
-          <Empty title="No upcoming events" icon={CalendarDays} />
-        )}
-      </div>
     </>
   );
 }

@@ -24,3 +24,13 @@ test('missing or invalid values show nothing', () => {
   assert.equal(listTime(null, now), '');
   assert.equal(listTime('not a date', now), '');
 });
+
+test('calendar days group meetings by the phone\'s own day', async () => {
+  const {dayKey} = await import('../frontend/src/apps/calendar/calendar-time.js');
+  assert.equal(dayKey(new Date(2027, 0, 6, 23, 59)), '2027-01-06');
+  assert.equal(dayKey(new Date(2027, 0, 7, 0, 0)), '2027-01-07');
+  assert.equal(dayKey('not a date'), '');
+  // Keys sort in date order, which the calendar relies on to list what comes after a day.
+  assert.ok(dayKey(new Date(2027, 0, 9)) > dayKey(new Date(2027, 0, 8)));
+  assert.ok(dayKey(new Date(2027, 1, 1)) > dayKey(new Date(2027, 0, 31)));
+});

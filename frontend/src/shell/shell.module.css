@@ -114,6 +114,9 @@
 
 /* Overlays move as view transitions (style.css section 22), each under its own name.
    Browsers without view transitions get a simple fade in instead. */
+/* The notification panel, recent apps and the app drawer stop above the navigation bar,
+   so Back, Home and Recents stay on screen and usable, as on a real phone. */
+.shade,.recents,.drawer{bottom:calc(var(--navigation-bar-height) + env(safe-area-inset-bottom,0px))}
 .shade{view-transition-name:shade}
 .drawer{view-transition-name:drawer}
 .recents{view-transition-name:recents}
