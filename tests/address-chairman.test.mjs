@@ -53,3 +53,12 @@ test('group chats read like colleagues texting and every turn can reach the Chai
   assert.match(src, /repeating it\. '\+GROUP_CHAT_RULE\+'/);
   assert.match(src, /\{json:true,fallback:null,purpose:'text'\}\n \);\n const reply=typeof raw\?\.reply/);
 });
+
+// Seen live: a rival founder's missed call carried our own team's advice as his reason.
+test("a rival's call reason is the rival's own, not our advice", async () => {
+  const {RIVAL_CALLER_RULE} = await import('../lib/market-engine.mjs');
+  assert.match(RIVAL_CALLER_RULE, /rival’s own contact, for the rival’s interest/);
+  assert.match(RIVAL_CALLER_RULE, /never advice on how our side should respond/);
+  const src = (await import('node:fs')).readFileSync('lib/market-engine.mjs', 'utf8');
+  assert.match(src, /'\+CALL_REASON_RULE\+' '\+RIVAL_CALLER_RULE\+'/);
+});
