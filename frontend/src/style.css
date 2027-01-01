@@ -1002,7 +1002,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 /* Three bouncing bars beside a speaker's name, as meeting apps show voice activity. */
 .meet-bars{flex-shrink:0;display:inline-flex;align-items:flex-end;gap:2px;height:12px}
 .meet-bars b{width:3px;height:40%;border-radius:2px;background:var(--meet-talk)}
-.meet-caption{margin-top:var(--space-2);padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:rgba(0,0,0,.72);color:#fff;font-size:var(--text-base);line-height:1.4;max-height:7.2em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
+.meet-caption{margin-top:var(--space-2);padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:rgba(0,0,0,.72);color:#fff;font-size:var(--text-base);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical}
 .meet-caption b{margin-right:6px;color:var(--meet-talk)}
 .meet-caption .muted{color:var(--meet-ink-2)}
 .meet-prompts{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-2);margin-top:var(--space-2)}

@@ -24,8 +24,9 @@ function boardStatusLabel(status) {
   return BOARD_STATUS_LABELS[status] || String(status || '').replace(/[_-]+/g, ' ');
 }
 
-export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, onOpen, onChanged, notify }) {
-  const [creating, setCreating] = useState(false),
+export function Calendar({ state, openNew = false, onBack, onCreate, onCoordinate, onChooseSlot, onOpen, onChanged, notify }) {
+  // The Boardroom's + arrives with openNew, straight on the New meeting page.
+  const [creating, setCreating] = useState(openNew),
     [selectedDay, setSelectedDay] = useState(() => dayKey(new Date())),
     [proposalError, setProposalError] = useState(''),
     [selectingId, setSelectingId] = useState(''),

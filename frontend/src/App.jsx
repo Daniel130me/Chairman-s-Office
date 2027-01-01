@@ -1195,6 +1195,7 @@ function App({}) {
                   {page === 'calendar' && (
                     <Calendar
                       state={world}
+                      openNew={detail?.newMeeting === true}
                       onBack={back}
                       onChanged={reload}
                       notify={notify}
@@ -1238,7 +1239,7 @@ function App({}) {
                       state={world}
                       onBack={back}
                       onOpen={m => go('meeting', m)}
-                      onNew={() => go('calendar')}
+                      onNew={() => go('calendar', { newMeeting: true })}
                     />
                   )}
                   {page === 'meeting' && (
