@@ -22,3 +22,20 @@ export function listTime(x,now=new Date()){
  return d.toLocaleDateString(undefined,d.getFullYear()===now.getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'});
 }
 export function toUint8(base64){const s=atob((base64+'='.repeat((4-base64.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0));}
+
+/** The day chip between messages in a chat, as a phone shows it: Today, Yesterday, the weekday, then the date. */
+export function dayChip(x,now=new Date()){
+ if(!x)return '';const d=new Date(x);if(Number.isNaN(d.getTime()))return '';
+ const day=v=>new Date(v.getFullYear(),v.getMonth(),v.getDate()).getTime();
+ const daysAgo=Math.round((day(now)-day(d))/864e5);
+ if(daysAgo<=0)return 'Today';
+ if(daysAgo===1)return 'Yesterday';
+ if(daysAgo<7)return d.toLocaleDateString(undefined,{weekday:'long'});
+ return d.toLocaleDateString(undefined,d.getFullYear()===now.getFullYear()?{day:'numeric',month:'long'}:{day:'numeric',month:'long',year:'numeric'});
+}
+/** Calls render(item) for each item and puts a day chip before the first item of each day. */
+export function withDayChips(items,at,render,now=new Date()){
+ const out=[];let last='';
+ for(const item of items){const label=dayChip(at(item),now);if(label&&label!==last){out.push({chip:label});last=label;}out.push({item});}
+ return out.map((e,i)=>e.chip?{key:'day-'+i+'-'+e.chip,chip:e.chip}:{key:null,node:render(e.item)});
+}

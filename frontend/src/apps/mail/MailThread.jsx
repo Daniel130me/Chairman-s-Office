@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import RichText from '../../RichText.jsx';
 import { ChevronLeft, Send, Forward, Archive, Paperclip } from 'lucide-react';
-import { api, shortDate, shortTime } from '../../api.js';
+import { api, listTime, shortDate, shortTime } from '../../api.js';
+import { ChipPicker, peopleOptions } from '../../ui/ChipPicker.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
-import { recipientLine, forwardSubject, forwardBody, threadSubject } from '../../../../lib/mail-recipients.mjs';
+import { recipientLine, forwardSubject, forwardBody, threadSubject, MAX_CC } from '../../../../lib/mail-recipients.mjs';
 export function MailThread({ state, contact, onBack, onChange, notify, onOpenDocument }) {
   const documents = new Map((state.documents || []).map(d => [d.id, d]));
   const people = new Map(state.contacts.map(c => [c.id, c.name]));
@@ -135,57 +136,63 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
       setBusy(false);
     }
   }
+  // Everyone on the conversation besides him, for the header line.
+  const others = names([...inConversation]);
+  const title = contact.mailSubject !== undefined ? contact.mailSubject || 'No subject' : 'All email with ' + contact.name;
+  const sender = m => (m.direction === 'outgoing' ? 'You' : people.get(m.contact_id) || contact.name);
   return (
-    <div className="chat-app">
+    <div className="chat-app mail-reader">
       <div className="conversation-head">
         <button className="icon-circle" onClick={onBack} aria-label="Back">
           <ChevronLeft />
         </button>
-        <Avatar name={contact.name} size={38} />
         <div>
-          <b>{contact.name}</b>
-          <small>
-            {contact.title} · {contact.company}
-          </small>
+          <b className="mail-reader-title">{title}</b>
+          <small className="ellipsis">{others.join(', ')}</small>
         </div>
         <button className="icon-circle" onClick={archive} aria-label="Archive this conversation">
           <Archive size={18} />
         </button>
       </div>
-      <div className="chat-history">
-        <div className="chat-date">
-          {contact.mailSubject !== undefined
-            ? (contact.mailSubject || 'No subject') + ' · ' + contact.name
-            : 'All email · ' + contact.name}
-        </div>
+      <div className="chat-history mail-history">
+        {/* Each email as a card, as a phone's mail app reads a conversation. */}
         {emails.map(m => (
-          <div key={m.id} className={'bubble ' + (m.direction === 'outgoing' ? 'out' : 'in')}>
-            <b>{m.direction === 'outgoing' ? 'You' : people.get(m.contact_id) || contact.name}</b>
-            <h4>{m.subject || 'No subject'}</h4>
-            {header(m) && <small className="mail-recipients">{header(m)}</small>}
-            <RichText text={m.body} />
-            {(m.attachment_document_ids || []).map(id =>
-              documents.get(id) ? (
-                <button key={id} type="button" className="link-btn" onClick={() => onOpenDocument?.(documents.get(id))}>
-                  <Paperclip size={14} /> {documents.get(id).title}
+          <article key={m.id} className={'mail-card' + (m.direction === 'outgoing' ? ' mine' : '')}>
+            <header className="mail-card-head">
+              <Avatar name={m.direction === 'outgoing' ? 'You' : sender(m)} size={36} />
+              <div className="mail-card-from">
+                <b>{sender(m)}</b>
+                {header(m) && <small>{header(m)}</small>}
+              </div>
+              <div className="mail-card-meta">
+                <time dateTime={m.created_at}>{listTime(m.created_at)}</time>
+                <button
+                  type="button"
+                  className="icon-circle small"
+                  aria-label="Forward this email"
+                  onClick={() => {
+                    setForwarding(m);
+                    setForwardTo(''); // he chooses who it goes to
+                    setForwardCc([]);
+                  }}
+                >
+                  <Forward size={18} />
                 </button>
-              ) : null
+              </div>
+            </header>
+            <RichText text={m.body} />
+            {(m.attachment_document_ids || []).some(id => documents.get(id)) && (
+              <div className="mail-attachments">
+                {(m.attachment_document_ids || []).map(id =>
+                  documents.get(id) ? (
+                    <button key={id} type="button" className="attachment-chip" onClick={() => onOpenDocument?.(documents.get(id))}>
+                      <Paperclip size={15} aria-hidden="true" /> <span className="ellipsis">{documents.get(id).title}</span>
+                    </button>
+                  ) : null
+                )}
+              </div>
             )}
-            <small>
-              {shortDate(m.created_at)} · {shortTime(m.created_at)}
-            </small>
-            <button
-              type="button"
-              className="link-btn"
-              aria-label="Forward this email"
-              onClick={() => {
-                setForwarding(m);
-                setForwardTo(''); // he chooses who it goes to
-              }}
-            >
-              <Forward size={14} /> Forward
-            </button>
-          </div>
+          </article>
         ))}
         {busy && (
           <div className="typing">
@@ -197,72 +204,76 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
         <div ref={end} />
       </div>
       {forwarding && (
-        <form className="form-card" aria-busy={busy} onSubmit={forward}>
-          <h3>Forward: {forwarding.subject || 'No subject'}</h3>
-          <label>
-            To
-            <select required value={forwardTo} onChange={e => setForwardTo(e.target.value)}>
-              <option value="" disabled>
-                Choose someone
-              </option>
-              {[...state.contacts]
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .filter(c => c.id !== contact.id)
-                .map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} · {c.title}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Cc <small>(optional; up to 5)</small>
-            <select
-              multiple
-              value={forwardCc}
-              onChange={e => setForwardCc([...e.target.selectedOptions].map(o => o.value).slice(0, 5))}
-            >
-              {state.contacts
-                .filter(c => c.id !== forwardTo)
-                .map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} · {c.title}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Your note
-            <textarea
-              value={forwardNote}
-              onChange={e => setForwardNote(e.target.value)}
-              placeholder="e.g. Daniel, please look into this and get back to me."
+        <div className="sheet-scrim" onClick={e => e.target === e.currentTarget && !busy && setForwarding(null)}>
+          <form className="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="forward-title" aria-busy={busy} onSubmit={forward}>
+            <span className="sheet-handle" aria-hidden="true" />
+            <h3 id="forward-title" className="ellipsis">
+              Forward: {forwarding.subject || 'No subject'}
+            </h3>
+            <ChipPicker
+              label="To"
+              placeholder="Find someone"
+              options={peopleOptions(state.contacts.filter(c => c.id !== contact.id))}
+              value={forwardTo ? [forwardTo] : []}
+              onChange={ids => {
+                setForwardTo(ids.at(-1) || '');
+                setForwardCc(c => c.filter(id => !ids.includes(id)));
+              }}
+              max={1}
             />
-          </label>
-          <button type="submit" className="primary-btn" disabled={busy || !forwardTo}>
-            {busy ? 'Sending…' : 'Forward'}
-          </button>
-          <button type="button" className="form-secondary" disabled={busy} onClick={() => setForwarding(null)}>
-            Cancel
-          </button>
-        </form>
+            {forwardTo && (
+              <ChipPicker
+                label="Cc"
+                hint="optional"
+                placeholder="Find someone"
+                options={peopleOptions(state.contacts.filter(c => c.id !== forwardTo))}
+                value={forwardCc}
+                onChange={setForwardCc}
+                max={MAX_CC}
+              />
+            )}
+            <label>
+              Your note
+              <textarea
+                value={forwardNote}
+                onChange={e => setForwardNote(e.target.value)}
+                placeholder="e.g. Daniel, please look into this and get back to me."
+              />
+            </label>
+            <div className="sheet-actions">
+              <button type="button" className="form-secondary" disabled={busy} onClick={() => setForwarding(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="primary-btn" disabled={busy || !forwardTo}>
+                {busy ? 'Sending…' : 'Forward'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
-      {replyAllIds.length > 0 && (
-        <label className="reply-all">
-          <input type="checkbox" checked={replyAll} onChange={e => setReplyAll(e.target.checked)} /> Reply all (Cc:{' '}
-          {names(replyAllIds).join(', ')})
-        </label>
-      )}
-      <form className="chat-compose" onSubmit={send}>
-        <input
-          aria-label="Email reply"
-          placeholder="Write an email reply"
-          value={body}
-          onChange={e => setBody(e.target.value)}
-        />
-        <button type="submit" aria-label="Send email reply" disabled={!body.trim() || busy}>
-          <Send size={20} />
-        </button>
+      <form className="chat-compose mail-compose" onSubmit={send}>
+        {replyAllIds.length > 0 && (
+          <button
+            type="button"
+            className={'reply-all-chip' + (replyAll ? ' on' : '')}
+            aria-pressed={replyAll}
+            onClick={() => setReplyAll(!replyAll)}
+          >
+            {replyAll ? 'Reply all · ' + names(replyAllIds).map(n => n.split(' ')[0]).join(', ') : 'Reply to ' + contact.name.split(' ')[0] + ' only'}
+          </button>
+        )}
+        <div className="mail-compose-row">
+          <textarea
+            aria-label="Email reply"
+            placeholder={'Reply to ' + contact.name.split(' ')[0]}
+            rows={1}
+            value={body}
+            onChange={e => setBody(e.target.value)}
+          />
+          <button type="submit" aria-label="Send email reply" disabled={!body.trim() || busy}>
+            <Send size={20} />
+          </button>
+        </div>
       </form>
     </div>
   );

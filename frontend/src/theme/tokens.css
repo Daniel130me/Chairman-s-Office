@@ -136,6 +136,8 @@
   --app-positive-soft:#e3f4ec;
   --app-negative:#c0392f;
   --app-negative-soft:#fcebea;
+  --app-danger:#c0392f;          /* filled destructive buttons; white text 5.4:1 */
+  --app-on-danger:#ffffff;
   --app-warning:#9a5d06;
   --app-warning-soft:#fdf2df;
   --app-bubble-in:#ffffff;
@@ -173,6 +175,8 @@
   --app-positive-soft:#14302a;
   --app-negative:#ff7b72;
   --app-negative-soft:#3a1c1c;
+  --app-danger:#c8372e;          /* filled destructive buttons; white text 5.2:1 */
+  --app-on-danger:#ffffff;
   --app-warning:#f2b95a;
   --app-warning-soft:#35290f;
   --app-bubble-in:#24262b;

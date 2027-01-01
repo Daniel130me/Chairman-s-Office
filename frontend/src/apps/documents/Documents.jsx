@@ -48,18 +48,13 @@ export function Documents({ state, onBack, onOpen }) {
         <input type="search" name="document-search" autoComplete="off" enterKeyHint="search" aria-label="Search documents" placeholder="Search by title, author or type" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       {kinds.length > 1 && (
-        <div className="content-section">
-          <label>
-            Type{' '}
-            <select value={kind} onChange={e => setKind(e.target.value)}>
-              <option value="all">All types</option>
-              {kinds.map(k => (
-                <option key={k} value={k}>
-                  {documentKindLabel(k)}
-                </option>
-              ))}
-            </select>
-          </label>
+        // Filter chips in one sliding row, as a phone's Files app filters by type.
+        <div className="filter-chips" role="radiogroup" aria-label="Type">
+          {['all', ...kinds].map(k => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'selected' : ''} onClick={() => setKind(k)}>
+              {k === 'all' ? 'All' : documentKindLabel(k)}
+            </button>
+          ))}
         </div>
       )}
       <div className="content-section">
@@ -72,9 +67,9 @@ export function Documents({ state, onBack, onOpen }) {
             <div>
               <b>{d.title}</b>
               <small>
-                {[isEarlier(d) && 'Earlier version', authors.get(d.contact_id), documentKindLabel(d.kind), shortDate(d.created_at)]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {[isEarlier(d) && 'Earlier version', authors.get(d.contact_id), documentKindLabel(d.kind)].filter(Boolean).join(' · ')}
+                {' · '}
+                <span className="nowrap">{shortDate(d.created_at)}</span>
               </small>
             </div>
             <ChevronRight size={18} />

@@ -8,6 +8,11 @@ import { Empty } from '../../ui/Empty.jsx';
 import { Primary } from '../../ui/Primary.jsx';
 import { upcomingCalls } from '../../shell/home-data.js';
 import { CalendarChange } from './CalendarChange.jsx';
+/** A board meeting with no recorded length is taken to last this long. */
+const DEFAULT_MEETING_MINUTES = 60;
+/** A meeting still marked in progress this long after its start has been left open, not held. */
+const IN_PROGRESS_GRACE_HOURS = 6;
+
 // Board meeting statuses are stored as codes; the diary shows them as plain words.
 const BOARD_STATUS_LABELS = Object.freeze({
   scheduled: 'Scheduled',
@@ -43,7 +48,17 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
     calendarType: 'call',
     subject: c.record.subject
   }));
-  const entries = [...appointments, ...boardMeetings, ...calls].sort(
+  // Upcoming means not yet over: a meeting that has finished, or one left open for hours
+  // after its time, no longer belongs at the top of the diary.
+  const now = Date.now();
+  const stillAhead = e => {
+    const start = new Date(e.start_at).getTime();
+    const end = e.ends_at ? new Date(e.ends_at).getTime() : start + (Number(e.duration_minutes) || DEFAULT_MEETING_MINUTES) * 6e4;
+    if (e.status === 'concluded') return false; // held and finished, even if it ended early
+    if (e.status === 'in_progress') return start > now - IN_PROGRESS_GRACE_HOURS * 36e5;
+    return end > now;
+  };
+  const entries = [...appointments, ...boardMeetings, ...calls].filter(stillAhead).sort(
     (a, b) => new Date(a.start_at) - new Date(b.start_at)
   );
   async function coordinate(proposal) {
@@ -282,7 +297,7 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
             // A board meeting that has not begun can be moved or called off from here.
             const changeable = entry.calendarType === 'boardroom' && entry.status === 'scheduled';
             return (
-              <div key={entry.calendarType + ':' + entry.id}>
+              <div key={entry.calendarType + ':' + entry.id} className={changeable ? 'agenda-item' : undefined}>
                 <button className="agenda-row" onClick={() => entry.calendarType !== 'call' && onOpen(entry)}>
                   <div className="agenda-date">
                     <b>{calendarDay(entry.start_at, zone, { day: 'numeric' })}</b>

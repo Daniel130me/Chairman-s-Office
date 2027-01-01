@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import RichText from '../../RichText.jsx';
 import { ChevronLeft, Send, PhoneCall } from 'lucide-react';
-import { api, shortTime } from '../../api.js';
-import { Avatar } from '../../ui/Avatar.jsx';
+import { api, shortTime, withDayChips } from '../../api.js';
+import { GroupAvatar } from '../../ui/Avatar.jsx';
+import { statusWord } from '../../ui/format.js';
 export function WorldConversation({ state, conversation, onBack, onSent, notify }) {
   const [text, setText] = useState(''),
     [busy, setBusy] = useState(false),
@@ -38,28 +39,28 @@ export function WorldConversation({ state, conversation, onBack, onSent, notify 
         <button className="icon-circle" onClick={onBack} aria-label="Back">
           <ChevronLeft />
         </button>
-        <Avatar name={conversation.title} size={38} />
+        <GroupAvatar names={(conversation.participants || []).map(p => p.name)} size={38} />
         <div>
           <b>{conversation.title}</b>
           <small>{(conversation.participants || []).map(p => p.name).join(' · ')}</small>
         </div>
       </div>
       <div className="chat-history">
-        <div className="chat-date">Business conversation · {conversation.matter_summary}</div>
         {(state.colleagueCalls || [])
           .filter(c => c.conversation_id === conversation.id)
           .slice(0, 10)
           .map(c => (
             <div className="chat-date" key={c.id}>
               <PhoneCall size={14} /> {state.contacts.find(p => p.id === c.caller_id)?.name || 'Caller'} →{' '}
-              {state.contacts.find(p => p.id === c.recipient_id)?.name || 'Recipient'} · {c.status} ·{' '}
+              {state.contacts.find(p => p.id === c.recipient_id)?.name || 'Recipient'} · {statusWord(c.status)} ·{' '}
               {shortTime(c.started_at)}
               <RichText text={c.reason} />
             </div>
           ))}
-        {messages.map(m => (
+        {withDayChips(messages, m => m.created_at, m => (
           <div key={m.id} className={'bubble ' + (!m.sender_contact_id ? 'out' : 'in')}>
-            <b>{m.sender_name}</b>
+            {/* Like any group chat: others are named above their words; his own are not. */}
+            {m.sender_contact_id && <b className="bubble-sender">{m.sender_name}</b>}
             <RichText text={m.body} />
             {m.audio_available && (
               <audio
@@ -80,7 +81,7 @@ export function WorldConversation({ state, conversation, onBack, onSent, notify 
               {shortTime(m.created_at)}
             </small>
           </div>
-        ))}
+        )).map(e => (e.chip ? <div className="chat-date" key={e.key}>{e.chip}</div> : e.node))}
         {busy && (
           <div className="typing">
             <i />

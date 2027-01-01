@@ -4,6 +4,7 @@ import {createContext,useCallback,useContext,useEffect,useRef,useState} from 're
 // prompt() and confirm() boxes. Callers await an answer, just as they did before:
 //   const answer = await ask({title, fields:[...]});   // object of values, or null if cancelled
 //   const ok = await confirm({title, message});          // true or false
+//   confirm({..., danger: true}) shows the confirm button in red, for destructive acts.
 // Only one sheet is open at a time; opening another cancels the first.
 
 const SheetContext=createContext(null);

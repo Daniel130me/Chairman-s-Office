@@ -41,7 +41,7 @@ function ConfirmSheet({request,onSubmit,onCancel}){
     {request.message&&<p className={styles.message}>{request.message}</p>}
     <div className={styles.actions}>
       <button type="button" className={styles.secondary} onClick={onCancel}>{request.cancelLabel||'Cancel'}</button>
-      <button type="button" className={styles.primary} onClick={()=>onSubmit(true)} autoFocus>{request.confirmLabel||'Continue'}</button>
+      <button type="button" className={request.danger?styles.danger:styles.primary} onClick={()=>onSubmit(true)} autoFocus>{request.confirmLabel||'Continue'}</button>
     </div>
   </div>;
 }

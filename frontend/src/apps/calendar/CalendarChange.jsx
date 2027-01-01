@@ -58,7 +58,8 @@ export function CalendarChange({ kind, item, onChanged, notify }) {
                 title: 'Cancel "' + item.title + '"?',
                 message: 'Everyone invited will be told.',
                 confirmLabel: 'Cancel meeting',
-                cancelLabel: 'Keep it'
+                cancelLabel: 'Keep it',
+                danger: true
               });
               if (ok) run('cancel');
             }}

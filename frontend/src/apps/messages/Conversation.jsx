@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import RichText from '../../RichText.jsx';
 import { Phone, ChevronLeft, Send, Mic, MicOff, CheckCheck, Trash2 } from 'lucide-react';
-import { api, shortTime } from '../../api.js';
+import { api, shortTime, withDayChips } from '../../api.js';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { useSheet } from '../../ui/sheet/useSheet.js';
 export function Conversation({ state, contact, onBack, onCall, onSent, notify }) {
@@ -181,9 +181,7 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
         </button>
       </div>
       <div className="chat-history">
-        <div className="chat-date">
-          {sourceCallId ? 'No answer — leave a text or voicemail' : 'Private executive conversation'}
-        </div>
+        {sourceCallId && <div className="chat-date">No answer. Leave a text or a voicemail</div>}
         <MessageList messages={messages} />
         {busy && (
           <div className="typing">
@@ -239,7 +237,7 @@ export function Conversation({ state, contact, onBack, onCall, onSent, notify })
 const MessageList = memo(function MessageList({ messages }) {
   return (
     <>
-      {messages.map(m => (
+      {withDayChips(messages, m => m.created_at, m => (
         <div
           key={m.id}
           id={'message-' + m.id}
@@ -265,7 +263,7 @@ const MessageList = memo(function MessageList({ messages }) {
             {shortTime(m.created_at)} {m.direction === 'outgoing' && <CheckCheck size={12} />}
           </small>
         </div>
-      ))}
+      )).map(e => (e.chip ? <div className="chat-date" key={e.key}>{e.chip}</div> : e.node))}
     </>
   );
 });
