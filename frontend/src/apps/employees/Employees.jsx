@@ -286,7 +286,34 @@ export function Employees({ state, onBack, onChange, notify }) {
     [key, setKey] = useState(() => crypto.randomUUID()),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState(null),
-    [reason, setReason] = useState('');
+    [reason, setReason] = useState(''),
+    [changing, setChanging] = useState(null),
+    [newTitle, setNewTitle] = useState(''),
+    [newSalary, setNewSalary] = useState(''),
+    [changeReason, setChangeReason] = useState('');
+  // A raise, pay cut or new title, decided by the Chairman (lib/employment.mjs changeEmployee).
+  async function change(e) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api('/employees/' + changing.id + '/change', {
+        method: 'POST',
+        body: {
+          title: newTitle.trim() !== changing.job_title ? newTitle.trim() : '',
+          salary: newSalary.trim(),
+          reason: changeReason
+        }
+      });
+      setChanging(null);
+      await onChange();
+      notify(changing.name + ' has been told.');
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function hire(e) {
     e.preventDefault();
     if (busy) return;
@@ -448,6 +475,20 @@ export function Employees({ state, onBack, onChange, notify }) {
             {e.disposed_at && <p>Employment continues with former subsidiary · read-only.</p>}
             {!e.disposed_at && e.status === 'active' && (
               <button
+                className="link-btn"
+                disabled={busy}
+                onClick={() => {
+                  setChanging(e);
+                  setNewTitle(e.job_title);
+                  setNewSalary('');
+                  setChangeReason('');
+                }}
+              >
+                Change role or pay
+              </button>
+            )}
+            {!e.disposed_at && e.status === 'active' && (
+              <button
                 className="text-danger"
                 disabled={busy}
                 onClick={() => {
@@ -461,6 +502,32 @@ export function Employees({ state, onBack, onChange, notify }) {
           </div>
         ))}
       </div>
+      {changing && (
+        <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={change}>
+          <h3>Change role or pay: {changing.name}</h3>
+          <p>
+            Now: {changing.job_title} · {usd(changing.annual_salary)} a year. They will be told, and it bears on their loyalty.
+          </p>
+          <label>
+            Role
+            <input maxLength={100} value={newTitle} onChange={e => setNewTitle(e.target.value)} />
+          </label>
+          <label>
+            New annual salary (USD) <small>(leave blank to keep)</small>
+            <input inputMode="decimal" value={newSalary} onChange={e => setNewSalary(e.target.value)} />
+          </label>
+          <label>
+            Reason
+            <textarea required value={changeReason} onChange={e => setChangeReason(e.target.value)} />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy}>
+            Confirm change
+          </button>
+          <button type="button" className="form-secondary" onClick={() => setChanging(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
       {selected && (
         <form ref={revealOnMount} className="form-card" aria-busy={busy} onSubmit={fire}>
           <h3>End employment: {selected.name}</h3>
