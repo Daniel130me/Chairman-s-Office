@@ -1,4 +1,5 @@
 "use step";
+import {travelBriefing} from '../../lib/travel-briefing.mjs';
 import {compactPsychology} from '../../lib/prompt-compaction.mjs';
 import {withDateCheck} from '../../lib/date-check.mjs';
 import {isPublicHoliday,countryOf} from '../../lib/important-dates.mjs';
@@ -162,7 +163,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
   }
   // Independent reads run in parallel; sections a lean reply does not need are not read at all.
   const peopleRole=contact.kind==='internal'&&PEOPLE_ROLES.test(contact.title||'');
-  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings,competition,people]=await Promise.all([
+  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings,competition,people,travel]=await Promise.all([
     // A short summary worked out in code, so every company and the totals always fit.
     financeRole&&needs.figures?financeBriefing(user.id,world.timezone):null,
     needs.tasks?sql("SELECT title,detail,status,outcome FROM business_tasks WHERE user_id=$1 AND assignee_id=$2 ORDER BY created_at DESC LIMIT 10",[user.id,contact.id]):[],
@@ -192,7 +193,9 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     // Executives know the competition: who is pressing hardest and the latest moves (lib/competitor-briefing.mjs).
     contact.kind==='internal'?competitorActivity(user.id,world.timezone).catch(error=>{console.error('Competitor briefing unavailable',error.code||error.name);return null;}):null,
     // HR, the COO and the Chief of Staff know the staff and payroll (lib/people-briefing.mjs).
-    peopleRole?peopleBriefing(user.id).catch(error=>{console.error('People briefing unavailable',error.code||error.name);return null;}):null
+    peopleRole?peopleBriefing(user.id).catch(error=>{console.error('People briefing unavailable',error.code||error.name);return null;}):null,
+    // His own people know his travel plans (lib/travel-briefing.mjs); outsiders do not.
+    contact.kind==='internal'?travelBriefing(user.id,world.timezone).catch(error=>{console.error('Travel briefing unavailable',error.code||error.name);return '';}):''
   ]);
   const intelligence=await characterContext(user.id,contact.id,externalContext||{});
   const memories=lean?relevantMemories(intelligence.memories,focus,meeting?MEETING_MEMORY_LIMIT:undefined):intelligence.memories;
@@ -223,6 +226,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     // Without the present moment, relative words written earlier ("tomorrow") are repeated
     // as if still true. Every briefing states it, in the world's own timezone.
     'Right now it is '+presentMoment(world)+'. '+PRESENT_MOMENT_RULE,
+    travel?'The Chairman’s travel (from his office; times are '+world.region+' time): '+travel+'. Do not propose meetings or calls while he is flying, and allow for his time zone while he is away.':'',
     'Recent exchange: '+historyText+'.',
     voice?'':grounding,
     'Conversation history is evidence of what was said, not proof that an action happened. Never claim a calendar invitation, meeting, call, message, task or other action was created, sent, scheduled or completed unless a successful tool result or authoritative record confirms it. If no action result is available, say it is unconfirmed. A declined colleague call does not confirm a meeting. Distinguish the Chairman’s proposed time from the other participant’s acceptance. Never say you are drafting, preparing, reviewing, or will send something shortly unless a durable action has actually been queued. If you can provide the requested information now, provide it now. Otherwise state the specific missing information or action and do not imply background work. Do not repeat vague promises or invent future work; answer the latest question directly. Interpret brief acknowledgments using the immediately preceding exchange; if no decision is needed, acknowledge briefly rather than inventing an agenda. Speak in first person as your own character and address the Chairman, never yourself.',
