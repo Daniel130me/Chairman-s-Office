@@ -16,7 +16,7 @@ test('unanswered texts are answered later, once, with bounded retries', () => {
 
 test('live and late replies share one delivery path, and nothing says replies are unavailable', () => {
   const world = read('backend/src/world.mjs');
-  assert.match(world, /return deliverCharacterReply\(\{user,w,c,channel,body,reply,outgoingId,mailSubject\}\)/);
+  assert.match(world, /return deliverCharacterReply\(\{user,w,c,channel,body,reply,outgoingId,mailSubject,replyCc:recipients\.cc\}\)/);
   assert.match(world, /await deliverCharacterReply\(\{user,w,c,channel,body:outgoing\.body/);
   assert.match(world, /Never mention technical problems/);
   assert.match(world, /attendees \? \$2::text/);

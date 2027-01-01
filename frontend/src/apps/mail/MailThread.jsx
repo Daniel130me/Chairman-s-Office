@@ -3,12 +3,27 @@ import RichText from '../../RichText.jsx';
 import { ChevronLeft, Send } from 'lucide-react';
 import { api, shortDate, shortTime } from '../../api.js';
 import { Avatar } from '../../ui/Avatar.jsx';
+import { recipientLine } from '../../../../lib/mail-recipients.mjs';
 export function MailThread({ state, contact, onBack, onChange, notify }) {
+  const people = new Map(state.contacts.map(c => [c.id, c.name]));
+  const names = ids => (ids || []).map(id => people.get(id)).filter(Boolean);
+  const byId = new Map((state.messages || []).map(m => [m.id, m]));
+  // Who an email went to, as a mail client shows it. You sent it, so you see your own Bcc.
+  const header = m => {
+    if (m.direction === 'incoming') return recipientLine({ toName: 'You', ccNames: names(m.cc_contact_ids) });
+    const original = m.copy_of_message_id ? byId.get(m.copy_of_message_id) : m;
+    return recipientLine({
+      toName: people.get(original?.contact_id || m.contact_id) || contact.name,
+      ccNames: names(m.cc_contact_ids),
+      bccNames: names(m.bcc_contact_ids)
+    });
+  };
   const emails = (state.messages || [])
     .filter(m => m.contact_id === contact.id && m.channel === 'email')
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   const [subject, setSubject] = useState(emails.at(-1)?.subject || 'Business correspondence'),
     [body, setBody] = useState(''),
+    [replyAll, setReplyAll] = useState(true),
     [busy, setBusy] = useState(false),
     end = useRef();
   useEffect(() => {
@@ -19,12 +34,22 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth' });
   }, [emails.length, busy]);
+  // Reply all keeps everyone openly copied on the latest email; Bcc is never carried over.
+  const latest = emails.at(-1);
+  const replyAllIds = (latest?.cc_contact_ids || []).filter(id => id !== contact.id);
+  if (latest?.direction === 'outgoing' && latest.copy_of_message_id) {
+    const original = byId.get(latest.copy_of_message_id);
+    if (original && original.contact_id !== contact.id && !replyAllIds.includes(original.contact_id)) replyAllIds.push(original.contact_id);
+  }
   async function send(e) {
     e.preventDefault();
     if (!body.trim() || busy) return;
     setBusy(true);
     try {
-      await api('/messages/' + contact.id, { method: 'POST', body: { body, subject, channel: 'email' } });
+      await api('/messages/' + contact.id, {
+        method: 'POST',
+        body: { body, subject, channel: 'email', cc: replyAll ? replyAllIds : [] }
+      });
       setBody('');
       await onChange();
     } catch (e) {
@@ -53,6 +78,7 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
           <div key={m.id} className={'bubble ' + (m.direction === 'outgoing' ? 'out' : 'in')}>
             <b>{m.direction === 'outgoing' ? 'You' : contact.name}</b>
             <h4>{m.subject || 'No subject'}</h4>
+            {header(m) && <small className="mail-recipients">{header(m)}</small>}
             <RichText text={m.body} />
             <small>
               {shortDate(m.created_at)} · {shortTime(m.created_at)}
@@ -68,6 +94,11 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
         )}
         <div ref={end} />
       </div>
+      {replyAllIds.length > 0 && (
+        <label className="reply-all">
+          <input type="checkbox" checked={replyAll} onChange={e => setReplyAll(e.target.checked)} /> Reply all (Cc: {names(replyAllIds).join(', ')})
+        </label>
+      )}
       <form className="chat-compose" onSubmit={send}>
         <input
           aria-label="Email reply"

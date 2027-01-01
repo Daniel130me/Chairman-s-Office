@@ -12,12 +12,19 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
     [contactId, setContactId] = useState(state.contacts[0]?.id || ''),
     [subject, setSubject] = useState(''),
     [body, setBody] = useState(''),
+    [cc, setCc] = useState([]),
+    [bcc, setBcc] = useState([]),
+    [showCopies, setShowCopies] = useState(false),
     [busy, setBusy] = useState(false);
+  // Selected options of a multi-select, as contact ids.
+  const picked = e => [...e.target.selectedOptions].map(o => o.value);
+  const others = state.contacts.filter(c => c.id !== contactId);
   const emails = (state.messages || []).filter(m => m.channel === 'email');
   // One row per email, newest first, like any mail app; opening it shows the conversation.
   const people = new Map(state.contacts.map(c => [c.id, c]));
   const rows = emails
-    .filter(m => (folder === 'inbox' ? m.direction === 'incoming' : m.direction === 'outgoing'))
+    // Sent shows each email once: the Cc and Bcc copies live in those people's threads.
+    .filter(m => (folder === 'inbox' ? m.direction === 'incoming' : m.direction === 'outgoing' && !m.copy_of_message_id))
     .map(m => ({ message: m, contact: people.get(m.contact_id) }))
     .filter(r => r.contact)
     .sort((a, b) => new Date(b.message.created_at) - new Date(a.message.created_at));
@@ -26,9 +33,15 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
     if (!contactId || !subject.trim() || !body.trim() || busy) return;
     setBusy(true);
     try {
-      await api('/messages/' + contactId, { method: 'POST', body: { body, subject, channel: 'email' } });
+      await api('/messages/' + contactId, {
+        method: 'POST',
+        body: { body, subject, channel: 'email', cc: cc.filter(id => id !== contactId), bcc: bcc.filter(id => id !== contactId && !cc.includes(id)) }
+      });
       setBody('');
       setSubject('');
+      setCc([]);
+      setBcc([]);
+      setShowCopies(false);
       setCompose(false);
       await onChange();
       notify('Email sent.');
@@ -80,6 +93,34 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
               ))}
             </select>
           </label>
+          {showCopies ? (
+            <>
+              <label>
+                Cc <small>(copied openly; up to 5)</small>
+                <select multiple value={cc} onChange={e => setCc(picked(e).slice(0, 5))}>
+                  {others.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} · {c.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Bcc <small>(blind copy: others will not see it; up to 5)</small>
+                <select multiple value={bcc} onChange={e => setBcc(picked(e).filter(id => !cc.includes(id)).slice(0, 5))}>
+                  {others.filter(c => !cc.includes(c.id)).map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} · {c.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : (
+            <button type="button" className="link-btn" onClick={() => setShowCopies(true)}>
+              Add Cc / Bcc
+            </button>
+          )}
           <label>
             Subject
             <input required maxLength={180} value={subject} onChange={e => setSubject(e.target.value)} />

@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {cleanRecipients, addressedByName, replyAllCc, mailNote, recipientLine, MAX_CC} from '../lib/mail-recipients.mjs';
+
+const amara = {id: 'a', name: 'Amara Okafor'}, daniel = {id: 'd', name: 'Daniel Mercer'}, grace = {id: 'g', name: 'Grace Okafor'}, nadia = {id: 'n', name: 'Nadia Mensah'};
+
+test('Cc and Bcc lists are cleaned: known people, no repeats, not the To person, not on both', () => {
+  assert.deepEqual(cleanRecipients({to: 'a', cc: ['d', 'd', 'a', 'x'], bcc: ['d', 'g']}, ['a', 'd', 'g']), {cc: ['d'], bcc: ['g']});
+  assert.throws(() => cleanRecipients({to: 'a', cc: ['1', '2', '3', '4', '5', '6']}, ['a', '1', '2', '3', '4', '5', '6']), new RegExp('up to ' + MAX_CC));
+});
+
+test('a copied person is asked to reply only when the email speaks to them by name', () => {
+  const everyone = [amara, daniel, grace];
+  assert.ok(addressedByName('Daniel, can you check the Q4 figures?', daniel, everyone));
+  assert.ok(addressedByName('Please see below, Daniel Mercer.', daniel, everyone));
+  assert.ok(!addressedByName('Sharing the plan for information.', daniel, everyone));
+  // Two Okafors, but first names differ, so "Grace" is clear.
+  assert.ok(addressedByName('Grace, please confirm headcount.', grace, everyone));
+  // A shared first name is not enough.
+  assert.ok(!addressedByName('Amara, thoughts?', amara, [amara, {id: 'o', name: 'Amara Okonkwo'}]));
+});
+
+test('replies go to everyone openly copied, never Bcc; notes and header lines read like mail', () => {
+  assert.deepEqual(replyAllCc({replierId: 'd', toId: 'a', ccIds: ['d', 'g']}), ['a', 'g']);
+  assert.match(mailNote({role: 'to', ccNames: ['Daniel Mercer']}), /copied \(Cc\) to: Daniel Mercer\. Reply to all/);
+  assert.equal(mailNote({role: 'to', ccNames: []}), '');
+  assert.match(mailNote({role: 'cc', toName: 'Amara Okafor', ccNames: ['Grace Okafor']}), /You were copied \(Cc\) on the Chairman's email to Amara Okafor\. Also copied: Grace Okafor\./);
+  assert.equal(recipientLine({toName: 'Amara Okafor', ccNames: ['Daniel Mercer'], bccNames: [nadia.name]}), 'To: Amara Okafor · Cc: Daniel Mercer · Bcc: Nadia Mensah');
+});
+
+test('copies are wired in: saved per person, only addressed Cc copies wait for a reply', () => {
+  const world = readFileSync('backend/src/world.mjs', 'utf8');
+  assert.ok(world.includes("const expectsReply=role==='cc'&&addressedByName(body,person,onEmail);"));
+  assert.ok(world.includes('cc_contact_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)'));
+  assert.ok(readFileSync('lib/late-replies.mjs', 'utf8').includes("AND m.reply_expected"));
+});

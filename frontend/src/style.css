@@ -766,3 +766,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .finance-company>div{flex-direction:column;align-items:flex-start;gap:2px}
 .finance-company>div:has(>.avatar){flex-direction:row;align-items:center;gap:var(--space-3)}
 .meeting-chat .content-section{padding-inline:0}
+/* Mail: Cc/Bcc (lib/mail-recipients.mjs) */
+.link-btn{align-self:flex-start;min-height:var(--touch-target);padding:0;background:transparent;color:var(--app-accent,var(--app-ink));font-size:var(--text-sm);font-weight:var(--weight-semibold)}
+.form-card select[multiple]{min-height:7.5rem}
+.mail-recipients{display:block;margin:0 0 var(--space-1);color:var(--app-ink-2);font-size:var(--text-xs,var(--text-sm))}
+.reply-all{display:flex;align-items:center;gap:var(--space-2);margin:0 var(--app-gutter);padding:var(--space-1) 0;color:var(--app-ink-2);font-size:var(--text-sm)}
