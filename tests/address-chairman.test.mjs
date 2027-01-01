@@ -22,3 +22,21 @@ test('a boardroom reply knows he is in the room', () => {
   assert.match(prompt, /The Chairman is in the room/);
   assert.match(prompt, /say you, not the Chairman/);
 });
+
+// Seen live on the ringing screen: "Chairman must evaluate talent retention strategies…", cut mid-word.
+test('a caller gives their reason in their own words, cut only at a word', async () => {
+  const {CALL_REASON_RULE, CALL_REASON_MAX} = await import('../lib/human-voice.mjs');
+  const {clipText} = await import('../lib/event-notifications.mjs');
+  assert.match(CALL_REASON_RULE, /first-person voice, addressing him as "you"/);
+  assert.match(CALL_REASON_RULE, /Never a summary, never "Chairman must…"/);
+  const long = 'Chairman must evaluate talent retention strategies, adjust compensation frameworks to counter FX and inflation headwinds, and decide on potential counter-offers or accelerated hiring';
+  const clipped = clipText(long, CALL_REASON_MAX);
+  assert.ok(clipped.length <= CALL_REASON_MAX);
+  assert.match(clipped, /\w…$/);
+  assert.doesNotMatch(clipped, /hiri…$/);
+  for (const file of ['lib/market-engine.mjs', 'lib/autonomous-communications.mjs']) {
+    const src = (await import('node:fs')).readFileSync(file, 'utf8');
+    assert.match(src, /CALL_REASON_RULE/);
+    assert.match(src, /clipText\([a-z]+\.callReason,CALL_REASON_MAX\)/);
+  }
+});
