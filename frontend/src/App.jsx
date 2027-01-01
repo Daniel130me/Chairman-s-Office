@@ -1078,6 +1078,8 @@ function App({}) {
                       onBack={back}
                       onOpen={c => go('conversation', c)}
                       onGroupOpen={c => go('world-conversation', c)}
+                      onChange={reload}
+                      notify={notify}
                     />
                   )}
                   {page === 'mail' && (

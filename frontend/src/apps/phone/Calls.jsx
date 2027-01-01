@@ -50,6 +50,11 @@ export function Calls({ state, onBack, openContact, onDial, onMessage, onOpenGro
                     </small>
                   </div>
                 </button>
+                {c && (
+                  <button type="button" className="link-btn" onClick={() => onDial(c)}>
+                    Call back
+                  </button>
+                )}
                 {m.audio_available && (
                   <audio controls preload="none" src={'/api/voice-notes/' + m.id + '/audio'} />
                 )}
