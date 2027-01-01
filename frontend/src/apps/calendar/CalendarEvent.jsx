@@ -1,7 +1,8 @@
 import RichText from '../../RichText.jsx';
 import { calendarTime, calendarDay } from './calendar-time.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
-export function CalendarEvent({ event, state, onBack }) {
+import { CalendarChange } from './CalendarChange.jsx';
+export function CalendarEvent({ event, state, onBack, onChanged, notify }) {
   const attendees = (Array.isArray(event.attendees) ? event.attendees : []).map(
     id => state.contacts.find(c => c.id === id)?.name || id,
   );
@@ -42,6 +43,9 @@ export function CalendarEvent({ event, state, onBack }) {
           </p>
           <h3>Agenda</h3>
           <RichText text={event.agenda || 'No agenda was supplied.'} />
+          {['confirmed', 'tentative'].includes(event.status) && new Date(event.starts_at) > new Date() && (
+            <CalendarChange kind="appointment" item={event} onChanged={onChanged} notify={notify} />
+          )}
         </div>
       </div>
     </>

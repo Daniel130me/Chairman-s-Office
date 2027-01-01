@@ -35,3 +35,11 @@ test('copies are wired in: saved per person, only addressed Cc copies wait for a
   assert.ok(world.includes('cc_contact_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)'));
   assert.ok(readFileSync('lib/late-replies.mjs', 'utf8').includes("AND m.reply_expected"));
 });
+
+test('a forward reads like a forwarded email', async () => {
+  const {forwardSubject, forwardBody} = await import('../lib/mail-recipients.mjs');
+  assert.equal(forwardSubject('Re: Fwd: Q4 figures'), 'Fwd: Q4 figures');
+  assert.equal(forwardSubject(''), 'Fwd: No subject');
+  assert.equal(forwardBody({note: 'Daniel, please handle.', fromName: 'Grace Okafor', sentAt: '1 Jan 2027, 09:00', subject: 'Payroll', body: 'Nine staff.'}),
+    'Daniel, please handle.\n\n---------- Forwarded message ----------\nFrom: Grace Okafor\nDate: 1 Jan 2027, 09:00\nSubject: Payroll\n\nNine staff.');
+});

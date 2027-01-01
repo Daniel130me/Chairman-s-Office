@@ -261,7 +261,8 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
   const calendarAction=channel==='chat'&&!groupMeeting?await handleChiefOfStaffCalendarRequest({user,world:w,contact:c,history,body,outgoingId}).catch(error=>{console.error('[Calendar] coordination request failed',error.name||'Error');return {reply:'I couldn’t get that call set up, so nothing is booked yet. Can you ask me again?'};}):null;
   // Work handed to someone ("have the CFO look into it and get back to me", "talk to
   // my CFO about this") becomes a shared handoff before the narrower handlers below run.
-  const handoff=channel==='chat'&&!calendarAction&&!groupMeeting?await routeChairmanText({user,world:w,contact:c,body,outgoingId}).catch(error=>{console.error('[Handoffs] routing failed',error.name||'Error');return null;}):null;
+  // Emails carry instructions too ("Daniel, please handle the below"), forwarded or not.
+  const handoff=(channel==='chat'||channel==='email')&&!calendarAction&&!groupMeeting?await routeChairmanText({user,world:w,contact:c,body,outgoingId}).catch(error=>{console.error('[Handoffs] routing failed',error.name||'Error');return null;}):null;
   const delegatedAction=channel==='chat'&&!calendarAction&&!handoff&&!groupMeeting?await handleDelegatedColleagueCall({user,world:w,contact:c,body,outgoingId}).catch(error=>{console.error('[Colleague call] delegation failed',error.name||'Error');return {reply:'I couldn’t make that call just now, so it hasn’t happened yet. Ask me again in a moment?'};}):null;
   const callAction=calendarAction||delegatedAction||handoff||groupMeeting?null:await handleCallIntent({userId:user.id,worldId:w.id,defaultContactId:c.id,text:body,actionKey:'message:'+outgoingId});
   let reply;

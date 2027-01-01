@@ -1063,6 +1063,7 @@ function App({}) {
                       onBack={back}
                       onCall={dial}
                       onMessage={() => go('conversation', detail)}
+                      onEmail={() => go('mail-thread', detail)}
                       onOpenGroup={c => go('group-conversation', c)}
                       onVoice={async ids => {
                         await api(`/contacts/${detail.id}/voice`, { method: 'PUT', body: ids });
@@ -1135,6 +1136,8 @@ function App({}) {
                     <Calendar
                       state={world}
                       onBack={back}
+                      onChanged={reload}
+                      notify={notify}
                       onCreate={async data => {
                         await api('/meetings', { method: 'POST', body: data });
                         await reload();
@@ -1158,7 +1161,18 @@ function App({}) {
                       }
                     />
                   )}
-                  {page === 'calendar-event' && <CalendarEvent event={detail} state={world} onBack={back} />}
+                  {page === 'calendar-event' && (
+                    <CalendarEvent
+                      event={detail}
+                      state={world}
+                      onBack={back}
+                      onChanged={async () => {
+                        await reload();
+                        back();
+                      }}
+                      notify={notify}
+                    />
+                  )}
                   {page === 'board' && (
                     <Boardroom
                       state={world}

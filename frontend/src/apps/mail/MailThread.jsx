@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import RichText from '../../RichText.jsx';
-import { ChevronLeft, Send } from 'lucide-react';
+import { ChevronLeft, Send, Forward } from 'lucide-react';
 import { api, shortDate, shortTime } from '../../api.js';
 import { Avatar } from '../../ui/Avatar.jsx';
-import { recipientLine } from '../../../../lib/mail-recipients.mjs';
+import { recipientLine, forwardSubject, forwardBody } from '../../../../lib/mail-recipients.mjs';
 export function MailThread({ state, contact, onBack, onChange, notify }) {
   const people = new Map(state.contacts.map(c => [c.id, c.name]));
   const names = ids => (ids || []).map(id => people.get(id)).filter(Boolean);
@@ -24,6 +24,10 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
   const [subject, setSubject] = useState(emails.at(-1)?.subject || 'Business correspondence'),
     [body, setBody] = useState(''),
     [replyAll, setReplyAll] = useState(true),
+    [forwarding, setForwarding] = useState(null),
+    [forwardTo, setForwardTo] = useState(''),
+    [forwardCc, setForwardCc] = useState([]),
+    [forwardNote, setForwardNote] = useState(''),
     [busy, setBusy] = useState(false),
     end = useRef();
   useEffect(() => {
@@ -40,6 +44,39 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
   if (latest?.direction === 'outgoing' && latest.copy_of_message_id) {
     const original = byId.get(latest.copy_of_message_id);
     if (original && original.contact_id !== contact.id && !replyAllIds.includes(original.contact_id)) replyAllIds.push(original.contact_id);
+  }
+  // Forward one email to someone else, with a note, the way any mail client does.
+  async function forward(e) {
+    e.preventDefault();
+    if (!forwarding || !forwardTo || busy) return;
+    setBusy(true);
+    try {
+      const from = forwarding.direction === 'outgoing' ? 'You' : contact.name;
+      await api('/messages/' + forwardTo, {
+        method: 'POST',
+        body: {
+          channel: 'email',
+          subject: forwardSubject(forwarding.subject),
+          body: forwardBody({
+            note: forwardNote,
+            fromName: from,
+            sentAt: shortDate(forwarding.created_at) + ', ' + shortTime(forwarding.created_at),
+            subject: forwarding.subject,
+            body: forwarding.body
+          }),
+          cc: forwardCc.filter(id => id !== forwardTo)
+        }
+      });
+      setForwarding(null);
+      setForwardNote('');
+      setForwardCc([]);
+      await onChange();
+      notify('Email forwarded.');
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
   async function send(e) {
     e.preventDefault();
@@ -83,6 +120,17 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
             <small>
               {shortDate(m.created_at)} · {shortTime(m.created_at)}
             </small>
+            <button
+              type="button"
+              className="link-btn"
+              aria-label="Forward this email"
+              onClick={() => {
+                setForwarding(m);
+                setForwardTo(state.contacts.find(c => c.id !== contact.id)?.id || '');
+              }}
+            >
+              <Forward size={14} /> Forward
+            </button>
           </div>
         ))}
         {busy && (
@@ -94,6 +142,45 @@ export function MailThread({ state, contact, onBack, onChange, notify }) {
         )}
         <div ref={end} />
       </div>
+      {forwarding && (
+        <form className="form-card" aria-busy={busy} onSubmit={forward}>
+          <h3>Forward: {forwarding.subject || 'No subject'}</h3>
+          <label>
+            To
+            <select value={forwardTo} onChange={e => setForwardTo(e.target.value)}>
+              {state.contacts
+                .filter(c => c.id !== contact.id)
+                .map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Cc <small>(optional; up to 5)</small>
+            <select multiple value={forwardCc} onChange={e => setForwardCc([...e.target.selectedOptions].map(o => o.value).slice(0, 5))}>
+              {state.contacts
+                .filter(c => c.id !== forwardTo)
+                .map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Your note
+            <textarea value={forwardNote} onChange={e => setForwardNote(e.target.value)} placeholder="e.g. Daniel, please look into this and get back to me." />
+          </label>
+          <button type="submit" className="primary-btn" disabled={busy || !forwardTo}>
+            {busy ? 'Sending…' : 'Forward'}
+          </button>
+          <button type="button" className="form-secondary" disabled={busy} onClick={() => setForwarding(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
       {replyAllIds.length > 0 && (
         <label className="reply-all">
           <input type="checkbox" checked={replyAll} onChange={e => setReplyAll(e.target.checked)} /> Reply all (Cc: {names(replyAllIds).join(', ')})

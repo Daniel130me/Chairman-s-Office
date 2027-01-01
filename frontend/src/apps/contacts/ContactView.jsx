@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import RichText from '../../RichText.jsx';
-import { Phone, MessageCircle, Headphones } from 'lucide-react';
+import { Phone, MessageCircle, Headphones, Mail } from 'lucide-react';
 import { shortDate } from '../../api.js';
 import { PerformanceCard } from '../employees/PerformanceCard.jsx';
 import { AppHeader } from '../../ui/AppHeader.jsx';
@@ -19,7 +19,7 @@ const STANDING_ROWS = [
 ];
 /** Standing changes shown on the card, most recent first. */
 const RECENT_CHANGES = 3;
-export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
+export function ContactView({ c, state, onBack, onCall, onMessage, onEmail, onVoice }) {
   const [edit, setEdit] = useState(false),
     [voice, setVoice] = useState(c.voice_id || ''),
     [assistant, setAssistant] = useState(c.vapi_assistant_id || '');
@@ -45,6 +45,12 @@ export function ContactView({ c, state, onBack, onCall, onMessage, onVoice }) {
             <MessageCircle />
           </span>
           Message
+        </button>
+        <button onClick={onEmail}>
+          <span>
+            <Mail />
+          </span>
+          Email
         </button>
         <button onClick={() => setEdit(!edit)}>
           <span>
