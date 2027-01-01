@@ -218,7 +218,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
       +(needs.tasks?'your assigned tasks: '+evidence(assigned,cap('tasks'))+'; ':'')
       +(needs.reports?'reports you filed yourself (you wrote these and know their contents): ':'reports you filed yourself (titles; you know their contents in outline): ')+evidence(ownDocuments,cap('documents'))
       +'. Never claim unrecorded payments or task completion. Do not invent figures; if data is absent say it is unavailable.',
-    externalContext?'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter fictional ledgers without a recorded action.':'',
+    externalContext?'Real-world decision intelligence, with sources, observation/publication times and freshness: '+evidence(externalContext,cap('external'))+'. '+externalContext.rules+'. Use relevant current evidence to challenge or advise against a risky action when justified; never treat headlines as proof or alter ledgers without a recorded action.':'',
     handoffs,
     standingOrdersText(intelligence.standingOrders),
     people?'Staff and payroll (authoritative records, exact): '+evidence(people,PEOPLE_PROMPT_CHARS)+'.':'',

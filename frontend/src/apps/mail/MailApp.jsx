@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { previewText } from '../../rich-text.mjs';
 import { Plus, Mail as MailIcon, Search, Paperclip } from 'lucide-react';
-import { api, listTime } from '../../api.js';
+import { api, listTime, shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
@@ -168,7 +168,7 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
           )}
           <label>
             Subject
-            <input required maxLength={180} value={subject} onChange={e => setSubject(e.target.value)} />
+            <input type="text" name="subject" autoComplete="off" required maxLength={180} value={subject} onChange={e => setSubject(e.target.value)} />
           </label>
           <label>
             Message
@@ -180,7 +180,8 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
               <select multiple value={attachments} onChange={e => setAttachments(picked(e).slice(0, 3))}>
                 {state.documents.map(d => (
                   <option key={d.id} value={d.id}>
-                    {d.title}
+                    {/* The date tells apart reports that share a title. */}
+                    {d.title} · {shortDate(d.created_at)}
                   </option>
                 ))}
               </select>
@@ -193,7 +194,7 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
       )}
       <div className="searchbox">
         <Search size={20} />
-        <input placeholder="Search mail" value={q} onChange={e => setQ(e.target.value)} />
+        <input type="search" name="mail-search" autoComplete="off" enterKeyHint="search" aria-label="Search mail" placeholder="Search mail" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       <div className="list-area">
         {rows.map(({ message, contact }) => {

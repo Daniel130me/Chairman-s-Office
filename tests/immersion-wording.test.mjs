@@ -73,3 +73,27 @@ test('commercial deal instructions never call the deals fictional or simulated',
   const match = read('lib/commercial-world.mjs').match(BANNED);
   assert.equal(match, null, match ? `found "${match[0]}" in lib/commercial-world.mjs` : '');
 });
+
+// Characters echo the words in their instructions, so no AI instruction on the server
+// may call the world fictional or simulated. Allowed: the rules that forbid saying it,
+// stored data values ('simulated' origin), source labels and the database schema.
+test('server instructions never call the world fictional or simulated', () => {
+  const dirs = ['lib', 'backend/src'];
+  const allowed = [
+    /never (?:mention|say|describe|suggest)[^'"`]*simulation/i, // the rule against saying it
+    /^\s*\[\//,                                        // the patterns that scrub it (lib/human-voice.mjs)
+    /'simulated'/,                                      // stored data value
+    /fictional-seeded-baseline|fictional assignment/,   // psychology source labels (never shown)
+    /^\s*(?:\/\/|\*|\/\*)/                              // comments
+  ];
+  const offenders = [];
+  for (const dir of dirs) {
+    for (const file of readdirSync(new URL('../' + dir, import.meta.url))) {
+      if (!file.endsWith('.mjs') || /schema|migrate/.test(file)) continue;
+      read(dir + '/' + file).split('\n').forEach((line, i) => {
+        if (BANNED.test(line) && !allowed.some(a => a.test(line))) offenders.push(`${dir}/${file}:${i + 1}`);
+      });
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

@@ -19,10 +19,26 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
       bccNames: names(m.bcc_contact_ids)
     });
   };
-  const emails = (state.messages || [])
-    .filter(m => m.contact_id === contact.id && m.channel === 'email')
-    // Opened from an email: just that subject's thread. From a contact card: everything with them.
-    .filter(m => contact.mailSubject === undefined || threadSubject(m.subject) === threadSubject(contact.mailSubject))
+  const sameSubject = m => contact.mailSubject === undefined || threadSubject(m.subject) === threadSubject(contact.mailSubject);
+  const allEmails = (state.messages || []).filter(m => m.channel === 'email');
+  // Opened from an email: just that subject's thread. From a contact card: everything with them.
+  const own = allEmails.filter(m => m.contact_id === contact.id && sameSubject(m));
+  // One shared conversation, as a mail app shows it: replies from people on Cc (and from
+  // the main recipient, when this was opened from a Cc copy) sit in the same thread.
+  // Bcc stays private: a blind copy's reply remains in that person's own thread.
+  const inConversation = new Set([contact.id]);
+  if (contact.mailSubject !== undefined) {
+    for (const m of own) {
+      if (m.mail_role === 'bcc') continue; // a blind copy never joins the others' thread
+      (m.cc_contact_ids || []).forEach(id => inConversation.add(id));
+      const original = m.copy_of_message_id ? byId.get(m.copy_of_message_id) : null;
+      if (original && (original.cc_contact_ids || []).includes(contact.id)) inConversation.add(original.contact_id);
+    }
+  }
+  const emails = allEmails
+    .filter(m => inConversation.has(m.contact_id) && sameSubject(m))
+    // His own email appears once: drop the Cc/Bcc copies when the original is shown.
+    .filter(m => !(m.direction === 'outgoing' && m.copy_of_message_id && inConversation.has(byId.get(m.copy_of_message_id)?.contact_id)))
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   const [subject, setSubject] = useState(emails.at(-1)?.subject || 'Business correspondence'),
     [body, setBody] = useState(''),
@@ -43,8 +59,12 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
   }, [emails.length, busy]);
   // Reply all keeps everyone openly copied on the latest email; Bcc is never carried over.
   const latest = emails.at(-1);
-  const replyAllIds = (latest?.cc_contact_ids || []).filter(id => id !== contact.id);
-  if (latest?.direction === 'outgoing' && latest.copy_of_message_id) {
+  // A reply to a blind copy goes to that person alone, so the others never learn of it.
+  const blindCopy = own.some(m => m.mail_role === 'bcc');
+  const replyAllIds = blindCopy ? [] : (latest?.cc_contact_ids || []).filter(id => id !== contact.id);
+  // Everyone else in the shared conversation stays copied, whoever wrote last.
+  for (const id of inConversation) if (id !== contact.id && !replyAllIds.includes(id)) replyAllIds.push(id);
+  if (!blindCopy && latest?.direction === 'outgoing' && latest.copy_of_message_id) {
     const original = byId.get(latest.copy_of_message_id);
     if (original && original.contact_id !== contact.id && !replyAllIds.includes(original.contact_id))
       replyAllIds.push(original.contact_id);
@@ -66,7 +86,7 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
     if (!forwarding || !forwardTo || busy) return;
     setBusy(true);
     try {
-      const from = forwarding.direction === 'outgoing' ? 'You' : contact.name;
+      const from = forwarding.direction === 'outgoing' ? 'You' : people.get(forwarding.contact_id) || contact.name;
       await api('/messages/' + forwardTo, {
         method: 'POST',
         body: {
@@ -140,7 +160,7 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
         </div>
         {emails.map(m => (
           <div key={m.id} className={'bubble ' + (m.direction === 'outgoing' ? 'out' : 'in')}>
-            <b>{m.direction === 'outgoing' ? 'You' : contact.name}</b>
+            <b>{m.direction === 'outgoing' ? 'You' : people.get(m.contact_id) || contact.name}</b>
             <h4>{m.subject || 'No subject'}</h4>
             {header(m) && <small className="mail-recipients">{header(m)}</small>}
             <RichText text={m.body} />

@@ -537,11 +537,11 @@ export function Employees({ state, onBack, onChange, notify }) {
           </p>
           <label>
             Role
-            <input maxLength={100} value={newTitle} onChange={e => setNewTitle(e.target.value)} />
+            <input type="text" name="role" autoComplete="off" maxLength={100} value={newTitle} onChange={e => setNewTitle(e.target.value)} />
           </label>
           <label>
             New annual salary (USD) <small>(leave blank to keep)</small>
-            <input inputMode="decimal" value={newSalary} onChange={e => setNewSalary(e.target.value)} />
+            <input type="text" name="salary" autoComplete="off" inputMode="decimal" value={newSalary} onChange={e => setNewSalary(e.target.value)} />
           </label>
           <label>
             Reason

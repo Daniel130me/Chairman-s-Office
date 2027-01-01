@@ -11,6 +11,15 @@ export function Documents({ state, onBack, onOpen }) {
     [kind, setKind] = useState('all');
   const authors = new Map(state.contacts.map(c => [c.id, c.name]));
   const kinds = [...new Set(state.documents.map(d => d.kind).filter(Boolean))].sort();
+  // Reports repeat their title each review cycle ("Performance review · Daniel Mercer").
+  // The newest keeps the plain title; earlier ones are marked, so the list never shows
+  // two identical rows with nothing to tell them apart.
+  const newestByTitle = new Map();
+  for (const d of state.documents) {
+    const seen = newestByTitle.get(d.title);
+    if (!seen || new Date(d.created_at) > new Date(seen.created_at)) newestByTitle.set(d.title, d);
+  }
+  const isEarlier = d => newestByTitle.get(d.title)?.id !== d.id;
   const term = q.trim().toLowerCase();
   const shown = state.documents.filter(
     d =>
@@ -36,7 +45,7 @@ export function Documents({ state, onBack, onOpen }) {
       </div>
       <div className="searchbox">
         <Search size={20} />
-        <input placeholder="Search by title, author or type" value={q} onChange={e => setQ(e.target.value)} />
+        <input type="search" name="document-search" autoComplete="off" enterKeyHint="search" aria-label="Search documents" placeholder="Search by title, author or type" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       {kinds.length > 1 && (
         <div className="content-section">
@@ -62,7 +71,11 @@ export function Documents({ state, onBack, onOpen }) {
             </span>
             <div>
               <b>{d.title}</b>
-              <small>{[authors.get(d.contact_id), documentKindLabel(d.kind), shortDate(d.created_at)].filter(Boolean).join(' · ')}</small>
+              <small>
+                {[isEarlier(d) && 'Earlier version', authors.get(d.contact_id), documentKindLabel(d.kind), shortDate(d.created_at)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
             </div>
             <ChevronRight size={18} />
           </button>
