@@ -4,11 +4,12 @@ import {compactPsychology} from '../lib/prompt-compaction.mjs';
 import {largestParts} from '../lib/prompt-sizes.mjs';
 
 test('the psychology profile loses only what the prompt already carries', () => {
-  const full = {constitution: {traits: {caution: 60}, values: {duty: 80}}, currentAppraisal: {stress: 40}, pressures: ['x'],
+  const full = {constitution: {traits: {caution: 60}, values: {duty: 80}}, currentAppraisal: {stress: 40}, pressures: [{kind: 'workload', count: 2, sourceIds: ['t1', 't2']}],
+    socialInfluences: [{contactId: 'c1', trust: 60}],
     memoryContext: [{confidence: 1}], externalDataQuality: {news: 'available'}, foundationalTraits: {caution: 55},
     deliberationGuide: {professionalDuty: 'd', personalMotives: ['m'], competingValues: [{value: 'duty'}], resistanceToInfluence: 40, uncertaintyRule: 'u', moralConflictRule: 'c'}};
   const lean = compactPsychology(full);
-  assert.deepEqual(lean, {constitution: full.constitution, currentAppraisal: full.currentAppraisal, pressures: ['x'],
+  assert.deepEqual(lean, {constitution: full.constitution, currentAppraisal: full.currentAppraisal, pressures: [{kind: 'workload', count: 2}],
     deliberationGuide: {resistanceToInfluence: 40, uncertaintyRule: 'u', moralConflictRule: 'c'}});
   assert.equal(compactPsychology(null), null);
 });
