@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import RichText from '../../RichText.jsx';
 import { meetingProposalChoices } from '../../calendar-proposals.mjs';
 import { ChevronRight, Plus } from 'lucide-react';
@@ -24,13 +24,19 @@ function boardStatusLabel(status) {
   return BOARD_STATUS_LABELS[status] || String(status || '').replace(/[_-]+/g, ' ');
 }
 
-export function Calendar({ state, openNew = false, onBack, onCreate, onCoordinate, onChooseSlot, onOpen, onChanged, notify }) {
+export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate, onCoordinate, onChooseSlot, onOpen, onChanged, notify }) {
   // The Boardroom's + arrives with openNew, straight on the New meeting page.
+  // onNewOpened lets the caller drop that request, so coming Back to the calendar later
+  // (say from a meeting opened here) shows the calendar, not the form again.
   const [creating, setCreating] = useState(openNew),
     [selectedDay, setSelectedDay] = useState(() => dayKey(new Date())),
     [proposalError, setProposalError] = useState(''),
     [selectingId, setSelectingId] = useState(''),
     [coordinatingId, setCoordinatingId] = useState('');
+  useEffect(() => {
+    if (openNew) onNewOpened?.();
+    // Once, when the calendar first opens: the request is consumed on arrival.
+  }, []);
   const proposals = state.meetingProposals || [];
   const appointments = (state.calendarEvents || [])
     .filter(e => e.status !== 'cancelled')

@@ -40,7 +40,9 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
     [currentRound, setCurrentRound] = useState(null),
     [retryText, setRetryText] = useState(''),
     [recoverable, setRecoverable] = useState(null),
-    [debateSource, setDebateSource] = useState(null);
+    [debateSource, setDebateSource] = useState(null),
+    // True while the minutes are being written after End; that takes a few seconds.
+    [ending, setEnding] = useState(false);
   const [streamingAvailable, setStreamingAvailable] = useState(false),
     [progressiveAudio, setProgressiveAudio] = useState(false);
   const micInterruption = useRef(null),
@@ -420,6 +422,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
 
   async function end() {
     setBusy(true);
+    setEnding(true);
     voice.skip();
     mic.stop();
     streamMic.stop();
@@ -433,6 +436,7 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
       notify(e.message);
     } finally {
       setBusy(false);
+      setEnding(false);
     }
   }
   function toggleVoice() {
@@ -528,7 +532,12 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
             <Check size={20} aria-hidden="true" /> Meeting ended. Minutes filed in Documents.
           </div>
         )}
-        {!ended && captionsOn && (captionTurn || streamMic.caption || currentRound) && (
+        {ending && !ended && (
+          <div className="meet-ended" role="status">
+            Writing up the minutes. They are filed even if you leave now.
+          </div>
+        )}
+        {!ended && !ending && captionsOn && (captionTurn || streamMic.caption || currentRound) && (
           <div className="meet-caption" aria-live="polite">
             {streamMic.caption && !captionTurn ? (
               <>

@@ -1196,6 +1196,7 @@ function App({}) {
                     <Calendar
                       state={world}
                       openNew={detail?.newMeeting === true}
+                      onNewOpened={() => setDetail(d => (d?.newMeeting ? { ...d, newMeeting: false } : d))}
                       onBack={back}
                       onChanged={reload}
                       notify={notify}
