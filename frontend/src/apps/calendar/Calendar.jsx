@@ -8,6 +8,16 @@ import { Empty } from '../../ui/Empty.jsx';
 import { Primary } from '../../ui/Primary.jsx';
 import { upcomingCalls } from '../../shell/home-data.js';
 import { CalendarChange } from './CalendarChange.jsx';
+// Board meeting statuses are stored as codes; the diary shows them as plain words.
+const BOARD_STATUS_LABELS = Object.freeze({
+  scheduled: 'Scheduled',
+  in_progress: 'In progress',
+  concluded: 'Finished'
+});
+function boardStatusLabel(status) {
+  return BOARD_STATUS_LABELS[status] || String(status || '').replace(/[_-]+/g, ' ');
+}
+
 export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, onOpen, onChanged, notify }) {
   const [form, setForm] = useState(false),
     [title, setTitle] = useState('Executive leadership review'),
@@ -268,7 +278,7 @@ export function Calendar({ state, onBack, onCreate, onCoordinate, onChooseSlot, 
                   ? entry.status === 'confirmed'
                     ? 'Confirmed'
                     : 'Tentative'
-                  : 'Boardroom · ' + entry.status;
+                  : 'Boardroom · ' + boardStatusLabel(entry.status);
             // A board meeting that has not begun can be moved or called off from here.
             const changeable = entry.calendarType === 'boardroom' && entry.status === 'scheduled';
             return (

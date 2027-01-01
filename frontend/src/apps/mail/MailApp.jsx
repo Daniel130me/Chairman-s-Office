@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { previewText } from '../../rich-text.mjs';
 import { Plus, Mail as MailIcon, Search, Paperclip } from 'lucide-react';
-import { api, shortTime } from '../../api.js';
+import { api, listTime } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
@@ -9,7 +9,8 @@ import { revealOnMount } from '../../ui/reveal.js';
 export function MailApp({ state, onBack, onOpen, onChange, notify }) {
   const [folder, setFolder] = useState('inbox'),
     [compose, setCompose] = useState(false),
-    [contactId, setContactId] = useState(state.contacts[0]?.id || ''),
+    // Nobody is chosen until he picks, so an email never goes to whoever happens to be first.
+    [contactId, setContactId] = useState(''),
     [subject, setSubject] = useState(''),
     [body, setBody] = useState(''),
     [cc, setCc] = useState([]),
@@ -20,7 +21,9 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
     [busy, setBusy] = useState(false);
   // Selected options of a multi-select, as contact ids.
   const picked = e => [...e.target.selectedOptions].map(o => o.value);
-  const others = state.contacts.filter(c => c.id !== contactId);
+  // People listed by name, as a phone's contact picker does.
+  const sortedContacts = [...state.contacts].sort((a, b) => a.name.localeCompare(b.name));
+  const others = sortedContacts.filter(c => c.id !== contactId);
   const emails = (state.messages || []).filter(m => m.channel === 'email');
   // One row per email, newest first, like any mail app; opening it shows the conversation.
   const people = new Map(state.contacts.map(c => [c.id, c]));
@@ -112,8 +115,11 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
           <h3>Compose email</h3>
           <label>
             To
-            <select value={contactId} onChange={e => setContactId(e.target.value)}>
-              {state.contacts.map(c => (
+            <select required value={contactId} onChange={e => setContactId(e.target.value)}>
+              <option value="" disabled>
+                Choose someone
+              </option>
+              {sortedContacts.map(c => (
                 <option key={c.id} value={c.id}>
                   {c.name} · {c.title}
                 </option>
@@ -202,7 +208,7 @@ export function MailApp({ state, onBack, onOpen, onChange, notify }) {
               <div className="row-copy">
                 <div className="row-head">
                   <strong>{contact.name}</strong>
-                  <small>{shortTime(message.created_at)}</small>
+                  <small>{listTime(message.created_at)}</small>
                 </div>
                 <small className={'ellipsis mail-subject' + (unread ? ' unread' : '')}>
                   {message.attachment_document_ids?.length > 0 && <Paperclip size={12} aria-label="Has attachments" />}{' '}

@@ -1105,7 +1105,7 @@ function App({}) {
                       openContact={c => go('contact', c)}
                       onDial={dial}
                       onMessage={c => go('conversation', c)}
-                      onOpenGroup={c => go('group-conversation', c)}
+                      onOpenGroup={c => go('world-conversation', c)}
                     />
                   )}
                   {page === 'contacts' && (
@@ -1119,7 +1119,7 @@ function App({}) {
                       onCall={dial}
                       onMessage={() => go('conversation', detail)}
                       onEmail={() => go('mail-thread', detail)}
-                      onOpenGroup={c => go('group-conversation', c)}
+                      onOpenGroup={c => go('world-conversation', c)}
                       onVoice={async ids => {
                         await api(`/contacts/${detail.id}/voice`, { method: 'PUT', body: ids });
                         notify('Voice identity saved');
@@ -1169,7 +1169,9 @@ function App({}) {
                   {page === 'world-conversation' && (
                     <WorldConversation
                       state={world}
-                      conversation={detail}
+                      // The live record (participants, topic) once the state has it, so a
+                      // group just started from a stub still shows who is in it.
+                      conversation={world.worldConversations?.find(c => c.id === detail?.id) || detail}
                       onBack={back}
                       onSent={reload}
                       notify={notify}
@@ -1517,7 +1519,7 @@ function App({}) {
                   <span>Notes</span>
                 </button>
               </div>
-              <button className="hangup" onClick={hangup}>
+              <button className="hangup" onClick={hangup} aria-label="End call">
                 <PhoneOff size={27} />
               </button>
             </div>

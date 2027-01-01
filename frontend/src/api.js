@@ -7,4 +7,18 @@ export async function api(route,options={}){
 export const usd=n=>new Intl.NumberFormat('en-US',{notation:'compact',style:'currency',currency:'USD',maximumFractionDigits:1}).format(Number(n||0));
 export const shortDate=x=>x?new Date(x).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
 export const shortTime=x=>x?new Date(x).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
+/**
+ * The time a list row shows, as a phone's inbox does: today's time, "Yesterday",
+ * the weekday within the last week, then the date (with the year once it differs).
+ * Compared on local calendar days, so 11:50 PM yesterday still reads "Yesterday".
+ */
+export function listTime(x,now=new Date()){
+ if(!x)return '';const d=new Date(x);if(Number.isNaN(d.getTime()))return '';
+ const day=v=>new Date(v.getFullYear(),v.getMonth(),v.getDate()).getTime();
+ const daysAgo=Math.round((day(now)-day(d))/864e5);   // DST-safe: whole local days apart
+ if(daysAgo<=0)return shortTime(d);
+ if(daysAgo===1)return 'Yesterday';
+ if(daysAgo<7)return d.toLocaleDateString(undefined,{weekday:'short'});
+ return d.toLocaleDateString(undefined,d.getFullYear()===now.getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'});
+}
 export function toUint8(base64){const s=atob((base64+'='.repeat((4-base64.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0));}

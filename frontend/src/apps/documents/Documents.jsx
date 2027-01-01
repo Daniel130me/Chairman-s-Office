@@ -3,6 +3,7 @@ import { FileText, ChevronRight, Search } from 'lucide-react';
 import { shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Empty } from '../../ui/Empty.jsx';
+import { documentKindLabel } from './kind-label.js';
 
 // The executive archive: every report, with who wrote it, searchable by title, author or type.
 export function Documents({ state, onBack, onOpen }) {
@@ -15,7 +16,7 @@ export function Documents({ state, onBack, onOpen }) {
     d =>
       (kind === 'all' || d.kind === kind) &&
       (!term ||
-        [d.title, d.kind, authors.get(d.contact_id)].some(v =>
+        [d.title, documentKindLabel(d.kind), authors.get(d.contact_id)].some(v =>
           String(v || '')
             .toLowerCase()
             .includes(term)
@@ -45,7 +46,7 @@ export function Documents({ state, onBack, onOpen }) {
               <option value="all">All types</option>
               {kinds.map(k => (
                 <option key={k} value={k}>
-                  {k}
+                  {documentKindLabel(k)}
                 </option>
               ))}
             </select>
@@ -61,7 +62,7 @@ export function Documents({ state, onBack, onOpen }) {
             </span>
             <div>
               <b>{d.title}</b>
-              <small>{[authors.get(d.contact_id), d.kind, shortDate(d.created_at)].filter(Boolean).join(' · ')}</small>
+              <small>{[authors.get(d.contact_id), documentKindLabel(d.kind), shortDate(d.created_at)].filter(Boolean).join(' · ')}</small>
             </div>
             <ChevronRight size={18} />
           </button>

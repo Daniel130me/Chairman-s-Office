@@ -65,3 +65,11 @@ test('in-play screens never name the providers behind the phone', () => {
     assert.equal(match, null, match ? `${path}: found "${match[0]}" near: ${visible.slice(Math.max(0, match.index - 60), match.index + 60)}` : '');
   }
 });
+
+// Characters repeat the words their instructions use. The commercial deal prompts once
+// said "simulated proposal", and Julian's contract reviews came back calling the deals
+// simulations, so those instructions must not use the words either.
+test('commercial deal instructions never call the deals fictional or simulated', () => {
+  const match = read('lib/commercial-world.mjs').match(BANNED);
+  assert.equal(match, null, match ? `found "${match[0]}" in lib/commercial-world.mjs` : '');
+});

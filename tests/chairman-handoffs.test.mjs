@@ -103,6 +103,22 @@ test('the reply confirms exactly what was recorded, from the speaker’s side', 
     /Do not claim it is already done/);
 });
 
+test('the Chairman’s own group chats reach his phone; his people’s private ones do not', () => {
+  const full = {
+    events: [],
+    worldConversations: [{id: 'mine'}, {id: 'theirs'}],
+    worldConversationMessages: [
+      {id: 'a', conversation_id: 'mine', sender_contact_id: null},
+      {id: 'b', conversation_id: 'mine', sender_contact_id: 'nadia'},
+      {id: 'c', conversation_id: 'theirs', sender_contact_id: 'daniel'},
+      {id: 'd', conversation_id: 'theirs', sender_contact_id: 'tunde'}
+    ]
+  };
+  const view = chairmanView(full);
+  assert.deepEqual(view.worldConversations, [{id: 'mine'}]);
+  assert.deepEqual(view.worldConversationMessages.map(m => m.id), ['a', 'b']);
+});
+
 test('ages read naturally', () => {
   assert.equal(ageLabel(now - 30e3, now), 'just now');
   assert.equal(ageLabel(now - 60 * 60e3, now), '1 hour ago');

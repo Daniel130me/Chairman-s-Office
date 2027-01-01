@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
+import { useSheet } from '../../ui/sheet/useSheet.js';
 
 // Cancel or move a calendar item that has not started (lib/calendar-changes.mjs).
 // kind: 'appointment' or 'boardroom'. Everyone invited is told by the server.
 export function CalendarChange({ kind, item, onChanged, notify }) {
+  const { confirm } = useSheet();
   const [moving, setMoving] = useState(false),
     [when, setWhen] = useState(''),
     [busy, setBusy] = useState(false);
@@ -50,7 +52,16 @@ export function CalendarChange({ kind, item, onChanged, notify }) {
             type="button"
             className="link-btn danger"
             disabled={busy}
-            onClick={() => window.confirm?.('Cancel "' + item.title + '"? Everyone invited will be told.') !== false && run('cancel')}
+            // The phone's own sheet, not a browser pop-up, so the moment stays in-world.
+            onClick={async () => {
+              const ok = await confirm({
+                title: 'Cancel "' + item.title + '"?',
+                message: 'Everyone invited will be told.',
+                confirmLabel: 'Cancel meeting',
+                cancelLabel: 'Keep it'
+              });
+              if (ok) run('cancel');
+            }}
           >
             Cancel meeting
           </button>

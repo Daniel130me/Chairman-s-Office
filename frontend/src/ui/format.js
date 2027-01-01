@@ -112,3 +112,19 @@ export function quantity(value){
   const n=Number(value);
   return Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:QUANTITY_DECIMALS}):String(value??'');
 }
+
+/**
+ * Record statuses are stored as codes ("in_progress", "executed"). Badges show the
+ * word a person would use; anything not listed falls back to the code in plain words.
+ */
+const STATUS_WORDS=Object.freeze({
+  active:'Active',ready:'Needs your decision',pending:'Pending',approved:'Approved',
+  rejected:'Declined',executed:'Done',completed:'Done',cancelled:'Cancelled',
+  deferred:'Deferred',terminated:'Left the company',in_progress:'In progress'
+});
+export function statusWord(status){
+  const code=String(status||'');
+  if(STATUS_WORDS[code])return STATUS_WORDS[code];
+  const words=code.replace(/[_-]+/g,' ').trim();
+  return words?words[0].toUpperCase()+words.slice(1):'';
+}

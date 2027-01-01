@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { previewText } from '../../rich-text.mjs';
 import { MessageCircle, Search, Plus } from 'lucide-react';
-import { api, shortTime } from '../../api.js';
+import { api, listTime } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { Empty } from '../../ui/Empty.jsx';
@@ -110,7 +110,7 @@ export function Messages({ state, onBack, onOpen, onGroupOpen, onChange, notify 
             <div className="row-copy">
               <div className="row-head">
                 <strong>{c.name}</strong>
-                <small>{shortTime(c.last.created_at)}</small>
+                <small>{listTime(c.last.created_at)}</small>
               </div>
               <small className="ellipsis">{previewText(c.last.body)}</small>
             </div>
@@ -123,7 +123,7 @@ export function Messages({ state, onBack, onOpen, onGroupOpen, onChange, notify 
             <div className="row-copy">
               <div className="row-head">
                 <strong>{c.title}</strong>
-                <small>{shortTime(c.last_message_at || c.created_at)}</small>
+                <small>{listTime(c.last_message_at || c.created_at)}</small>
               </div>
               <small className="ellipsis">{previewText(c.last_message || c.matter_summary)}</small>
             </div>

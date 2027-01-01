@@ -160,7 +160,7 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
               aria-label="Forward this email"
               onClick={() => {
                 setForwarding(m);
-                setForwardTo(state.contacts.find(c => c.id !== contact.id)?.id || '');
+                setForwardTo(''); // he chooses who it goes to
               }}
             >
               <Forward size={14} /> Forward
@@ -181,8 +181,12 @@ export function MailThread({ state, contact, onBack, onChange, notify, onOpenDoc
           <h3>Forward: {forwarding.subject || 'No subject'}</h3>
           <label>
             To
-            <select value={forwardTo} onChange={e => setForwardTo(e.target.value)}>
-              {state.contacts
+            <select required value={forwardTo} onChange={e => setForwardTo(e.target.value)}>
+              <option value="" disabled>
+                Choose someone
+              </option>
+              {[...state.contacts]
+                .sort((a, b) => a.name.localeCompare(b.name))
                 .filter(c => c.id !== contact.id)
                 .map(c => (
                   <option key={c.id} value={c.id}>

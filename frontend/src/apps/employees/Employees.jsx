@@ -7,6 +7,68 @@ import { Avatar } from '../../ui/Avatar.jsx';
 import { Collapsible } from '../../ui/Collapsible.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
 import { revealOnMount } from '../../ui/reveal.js';
+import { statusWord } from '../../ui/format.js';
+
+// Cases HR has settled (carried out, declined, called off) go under "Past HR decisions".
+const SETTLED_HR_STATUSES = Object.freeze(['executed', 'completed', 'rejected', 'cancelled', 'deferred']);
+
+// One HR case: a review, vacancy or change HR has brought to the Chairman.
+function HrCaseCard({ h, busy, decide }) {
+  return (
+    <div className="detail-section">
+      <div className="card-head">
+        <div>
+          <b>{h.title}</b>
+          <small>
+            {h.company_name} · {statusWord(h.kind)}
+          </small>
+        </div>
+        <span className={'status-pill' + (h.status === 'ready' ? ' warning' : '')}>{statusWord(h.status)}</span>
+      </div>
+      <p>
+        {h.actor_name || 'HR'}
+        {h.effective_on ? ' · Effective ' + h.effective_on : ''}
+      </p>
+      {h.proposal && (
+        <>
+          {h.proposal.name && (
+            <p>
+              Candidate: {h.proposal.name} · {h.proposal.profile}
+            </p>
+          )}
+          {h.proposal.title && (
+            <p>
+              Proposed role: {h.proposal.title} · Annual salary {usd(h.proposal.salary)}
+            </p>
+          )}
+          {h.proposal.recommendation && <p>Recommendation: {h.proposal.recommendation}</p>}
+          <RichText text={h.proposal.reason} />
+          {h.proposal.development && <p>Development: {h.proposal.development}</p>}
+        </>
+      )}
+      {h.decision_reason && <p>Decision: {h.decision_reason}</p>}
+      <details>
+        <summary>Recorded evidence</summary>
+        <p>
+          {h.evidence?.employee_name} · {h.evidence?.job_title} · Completed tasks (30 days):{' '}
+          {h.evidence?.completed_tasks ?? 0} · Assigned tasks older than 7 days:{' '}
+          {h.evidence?.aging_tasks ?? 0}
+        </p>
+      </details>
+      {h.status === 'ready' && ['recruitment', 'promotion'].includes(h.kind) && (
+        <>
+          <button disabled={busy} onClick={() => decide(h, 'approved')}>
+            Approve
+          </button>
+          <button disabled={busy} onClick={() => decide(h, 'rejected')}>
+            Reject
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function CharacterPerformance({ state, onChange, notify }) {
   const { ask } = useSheet();
   const [actor, setActor] = useState(''),
@@ -373,67 +435,32 @@ export function Employees({ state, onBack, onChange, notify }) {
       setBusy(false);
     }
   }
+  // A steady order (highest paid first, then by name), so rows don't jump between visits.
+  const payroll = [...(state.employees || [])].sort(
+    (a, b) => Number(b.annual_salary || 0) - Number(a.annual_salary || 0) || String(a.name).localeCompare(String(b.name))
+  );
+  const hrCases = state.hrCases || [];
+  const openHrCases = hrCases.filter(h => !SETTLED_HR_STATUSES.includes(h.status));
+  const pastHrCases = hrCases.filter(h => SETTLED_HR_STATUSES.includes(h.status));
   return (
     <>
       <AppHeader title="Employees" back={onBack} />
       <div className="content-section">
         <h3>HR proposals</h3>
-        {!(state.hrCases || []).length && (
+        {!openHrCases.length && (
           <p className="subtle">Nothing waiting. HR brings reviews and vacancies here when they arise.</p>
         )}
-        {(state.hrCases || []).map(h => (
-          <div className="detail-section" key={h.id}>
-            <div className="card-head">
-              <div>
-                <b>{h.title}</b>
-                <small>
-                  {h.company_name} · {h.kind}
-                </small>
-              </div>
-              <span className={'status-pill' + (h.status === 'ready' ? ' warning' : '')}>{h.status}</span>
-            </div>
-            <p>
-              {h.actor_name || 'HR'}
-              {h.effective_on ? ' · Effective ' + h.effective_on : ''}
-            </p>
-            {h.proposal && (
-              <>
-                {h.proposal.name && (
-                  <p>
-                    Candidate: {h.proposal.name} · {h.proposal.profile}
-                  </p>
-                )}
-                {h.proposal.title && (
-                  <p>
-                    Proposed role: {h.proposal.title} · Annual salary {usd(h.proposal.salary)}
-                  </p>
-                )}
-                {h.proposal.recommendation && <p>Recommendation: {h.proposal.recommendation}</p>}
-                <RichText text={h.proposal.reason} />
-                {h.proposal.development && <p>Development: {h.proposal.development}</p>}
-              </>
-            )}
-            {h.decision_reason && <p>Decision: {h.decision_reason}</p>}
-            <details>
-              <summary>Recorded evidence</summary>
-              <p>
-                {h.evidence?.employee_name} · {h.evidence?.job_title} · Completed tasks (30 days):{' '}
-                {h.evidence?.completed_tasks ?? 0} · Assigned tasks older than 7 days:{' '}
-                {h.evidence?.aging_tasks ?? 0}
-              </p>
-            </details>
-            {h.status === 'ready' && ['recruitment', 'promotion'].includes(h.kind) && (
-              <>
-                <button disabled={busy} onClick={() => decide(h, 'approved')}>
-                  Approve
-                </button>
-                <button disabled={busy} onClick={() => decide(h, 'rejected')}>
-                  Reject
-                </button>
-              </>
-            )}
-          </div>
+        {openHrCases.map(h => (
+          <HrCaseCard key={h.id} h={h} busy={busy} decide={decide} />
         ))}
+        {pastHrCases.length > 0 && (
+          // Settled cases stay on record but out of the way, so what needs him leads.
+          <Collapsible title={'Past HR decisions (' + pastHrCases.length + ')'} description="Reviews and changes already settled">
+            {pastHrCases.map(h => (
+              <HrCaseCard key={h.id} h={h} busy={busy} decide={decide} />
+            ))}
+          </Collapsible>
+        )}
       </div>
       <div className="content-section">
         <h3>Leadership</h3>
@@ -455,7 +482,7 @@ export function Employees({ state, onBack, onChange, notify }) {
       <div className="content-section">
         <h3>On the payroll</h3>
         {!(state.employees || []).length && <p className="subtle">Nobody has been hired yet.</p>}
-        {(state.employees || []).map(e => (
+        {payroll.map(e => (
           <div className="detail-section" key={e.id}>
             <div className="card-head">
               <div>
@@ -464,7 +491,7 @@ export function Employees({ state, onBack, onChange, notify }) {
                   {e.job_title} · {e.company_name}
                 </small>
               </div>
-              <span className={'status-pill' + (e.status === 'active' ? ' positive' : '')}>{e.status}</span>
+              <span className={'status-pill' + (e.status === 'active' ? ' positive' : '')}>{statusWord(e.status)}</span>
             </div>
             <p>Annual salary: {usd(e.annual_salary)}</p>
             {e.separation_type && (

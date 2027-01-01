@@ -3,6 +3,7 @@ import RichText from '../../RichText.jsx';
 import { Mail, MessageCircle } from 'lucide-react';
 import { api, shortDate } from '../../api.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
+import { documentKindLabel } from './kind-label.js';
 import { forwardSubject, forwardBody } from '../../../../lib/mail-recipients.mjs';
 
 // One document, with its author, and the two things a Chairman does with a report:
@@ -52,7 +53,7 @@ export function Document({ d, state, onBack, onMessage, notify }) {
         <div className="document-meta">
           {[
             author ? 'By ' + author.name + (author.title ? ', ' + author.title : '') : null,
-            d.kind,
+            documentKindLabel(d.kind),
             shortDate(d.created_at)
           ]
             .filter(Boolean)
@@ -65,7 +66,9 @@ export function Document({ d, state, onBack, onMessage, notify }) {
         <div className="content-section">
           <div className="contact-shortcuts">
             {author && onMessage && (
-              <button onClick={() => onMessage(author)}>
+              // Opens the author's chat with the report already named, so the question
+              // reads as being about this document rather than out of nowhere.
+              <button onClick={() => onMessage({ ...author, draftText: 'About your report "' + d.title + '": ' })}>
                 <span>
                   <MessageCircle />
                 </span>

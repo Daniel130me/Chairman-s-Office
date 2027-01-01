@@ -6,7 +6,8 @@ import { Avatar } from '../../ui/Avatar.jsx';
 import { useSheet } from '../../ui/sheet/useSheet.js';
 export function Conversation({ state, contact, onBack, onCall, onSent, notify }) {
   const { confirm } = useSheet();
-  const [text, setText] = useState(''),
+  // draftText: a starting line handed over by the screen that opened the chat (e.g. a document's Ask).
+  const [text, setText] = useState(contact.draftText || ''),
     [busy, setBusy] = useState(false),
     [sourceCallId, setSourceCallId] = useState(contact.missedCallId || null);
   const [recording, setRecording] = useState(false),
