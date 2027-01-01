@@ -21,3 +21,15 @@ test('the saved meeting turn is trimmed and the prompt asks for three at most', 
   const prompt = buildMeetingPrompt({meetingTitle: 't', empireName: 'e', person: {id: 'a', name: 'A', title: 'CFO', temperament: 'calm', agenda: 'cash'}, attendees: [], history: []});
   assert.match(prompt, new RegExp('within ' + MAX_SPOKEN_SENTENCES + ' short sentences at most'));
 });
+
+// Seen live: the second speaker restated the first speaker's figures and conclusion.
+test('a later speaker in the round is told who already answered and to add a new angle', async () => {
+  const {earlierThisRoundRule} = await import('../lib/meeting-rules.mjs');
+  assert.equal(earlierThisRoundRule([]), '');
+  const rule = earlierThisRoundRule([{speaker: 'Daniel Mercer'}, {speaker: 'Daniel Mercer'}, {speaker: 'Nadia Mensah'}]);
+  assert.match(rule, /^Daniel Mercer and Nadia Mensah already answered this\./);
+  assert.match(rule, /Do not restate their figures, reasons or next step/);
+  const base = {meetingTitle: 't', empireName: 'e', person: {id: 'a', name: 'A', title: 'CoS', temperament: 'c', agenda: 'x'}, attendees: [], history: []};
+  assert.doesNotMatch(buildMeetingPrompt(base), /already answered/);
+  assert.match(buildMeetingPrompt({...base, earlierThisRound: [{speaker: 'Daniel Mercer'}]}), /Daniel Mercer already answered this/);
+});

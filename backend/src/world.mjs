@@ -554,6 +554,8 @@ export async function runMeetingRound(roundId,userId,{deferWhenBusy=false}={}){
   const existing=await sql('SELECT contact_id,speaker,message FROM meeting_turns WHERE round_id=$1 AND user_id=$2 AND contact_id IS NOT NULL ORDER BY created_at,id',[roundId,userId]);
   history.push(...existing.map(x=>({speaker:x.speaker,message:x.message})));
   const completed=new Set(existing.map(x=>x.contact_id));
+  // Replies already given to this question, so later speakers add their own angle.
+  const roundTurns=existing.map(x=>({speaker:x.speaker}));
   let saved=existing.length;
   for(const person of contacts){
    if(completed.has(person.id))continue;
@@ -562,7 +564,7 @@ export async function runMeetingRound(roundId,userId,{deferWhenBusy=false}={}){
     // Every attendee speaks each round, so each gets the lean briefing focused on the meeting so far.
     const context=await characterPrompt(user,person,history.map(turn=>({direction:turn.speaker,body:turn.message})),w,{focus:[m.title,...history.slice(-3).map(t=>t.message)].join(' '),meeting:true});
     const allowInterjection=saved>0&&contacts.length>1&&!round.requested_contact_id;
-    const prompt=buildMeetingPrompt({meetingTitle:m.title,empireName:w.name,person,attendees:allContacts,history,followUp:!!round.source_round_id,allowInterjection});
+    const prompt=buildMeetingPrompt({meetingTitle:m.title,empireName:w.name,person,attendees:allContacts,history,followUp:!!round.source_round_id,allowInterjection,earlierThisRound:roundTurns});
     const reply=await ask(context+' You are a distinct executive in a private board meeting. '+HUMAN_VOICE_RULES+' Be candid, realistic and evidence-led. Keep spoken replies conversational and concise: two or three short sentences, never more than three. Do not invent financial facts or completed actions.',prompt,{fallback:null,purpose:'conversation'});
     if(reply===null&&deferWhenBusy){
      // Every provider was busy: pause here and come back to this speaker.
@@ -572,7 +574,7 @@ export async function runMeetingRound(roundId,userId,{deferWhenBusy=false}={}){
     const parsed=parseMeetingReply(reply,{allowInterjection});if(!parsed)continue;
     const result=await appendMeetingResponse(userId,m.id,roundId,person,parsed.message,workerToken,parsed.deliveryStyle);
     if(result.stopped)return {id:roundId,status:'interrupted'};
-    if(result.turn){history.push({speaker:result.turn.speaker,message:result.turn.message});saved=result.saved;completed.add(person.id);}
+    if(result.turn){history.push({speaker:result.turn.speaker,message:result.turn.message});roundTurns.push({speaker:result.turn.speaker});saved=result.saved;completed.add(person.id);}
 
    }catch(error){console.warn('Board participant response unavailable',person.id,error.name||'error');}
   }

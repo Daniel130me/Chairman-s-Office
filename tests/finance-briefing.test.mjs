@@ -37,3 +37,16 @@ test('finance roles get the summary, not truncated ledger rows', () => {
   assert.match(world, /financeRole&&needs\.figures\?financeBriefing\(user\.id,world\.timezone\):null/);
   assert.doesNotMatch(world, /evidence\(economy\.companies/);
 });
+
+// Seen live: executives called USD 421.8 million "little margin" with no sense of the spending rate.
+test('cash cover says how long group cash lasts at the last 30 days of spending', async () => {
+  const {cashCover} = await import('../lib/finance-briefing.mjs');
+  assert.match(cashCover(421_800_000, 43_924_116), /covers about 10 months at that rate/);
+  assert.match(cashCover(3_000_000, 1_000_000), /about 3 months/);
+  assert.match(cashCover(1_000_000, 600_000), /between one and two months/);
+  assert.match(cashCover(100_000, 200_000), /less than one month/);
+  assert.match(cashCover(60_000_000, 1_000_000), /about 5 years/);
+  assert.match(cashCover(421_800_000, 193_000), /more than ten years/);
+  assert.match(cashCover(5_000_000, 0), /no costs were recorded/);
+  assert.match(cashCover(null, undefined), /no costs were recorded.*USD 0/);
+});
