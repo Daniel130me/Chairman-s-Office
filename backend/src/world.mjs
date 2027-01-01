@@ -563,7 +563,7 @@ export async function runMeetingRound(roundId,userId,{deferWhenBusy=false}={}){
     const context=await characterPrompt(user,person,history.map(turn=>({direction:turn.speaker,body:turn.message})),w,{focus:[m.title,...history.slice(-3).map(t=>t.message)].join(' '),meeting:true});
     const allowInterjection=saved>0&&contacts.length>1&&!round.requested_contact_id;
     const prompt=buildMeetingPrompt({meetingTitle:m.title,empireName:w.name,person,attendees:allContacts,history,followUp:!!round.source_round_id,allowInterjection});
-    const reply=await ask(context+' You are a distinct executive in a private board meeting. '+HUMAN_VOICE_RULES+' Be candid, realistic and evidence-led. Keep spoken replies conversational and concise, normally two or three short sentences. Do not invent financial facts or completed actions.',prompt,{fallback:null,purpose:'conversation'});
+    const reply=await ask(context+' You are a distinct executive in a private board meeting. '+HUMAN_VOICE_RULES+' Be candid, realistic and evidence-led. Keep spoken replies conversational and concise: two or three short sentences, never more than three. Do not invent financial facts or completed actions.',prompt,{fallback:null,purpose:'conversation'});
     if(reply===null&&deferWhenBusy){
      // Every provider was busy: pause here and come back to this speaker.
      if(await parkMeetingWorker(userId,roundId,workerToken,MEETING_BUSY_WAIT_MS))return {id:roundId,status:'waiting',waitMs:MEETING_BUSY_WAIT_MS};
