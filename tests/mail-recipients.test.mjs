@@ -43,3 +43,10 @@ test('a forward reads like a forwarded email', async () => {
   assert.equal(forwardBody({note: 'Daniel, please handle.', fromName: 'Grace Okafor', sentAt: '1 Jan 2027, 09:00', subject: 'Payroll', body: 'Nine staff.'}),
     'Daniel, please handle.\n\n---------- Forwarded message ----------\nFrom: Grace Okafor\nDate: 1 Jan 2027, 09:00\nSubject: Payroll\n\nNine staff.');
 });
+
+test('emails group into threads by subject, ignoring Re: and Fwd:', async () => {
+  const {threadSubject} = await import('../lib/mail-recipients.mjs');
+  assert.equal(threadSubject('Re: RE: Q4 Figures'), 'q4 figures');
+  assert.equal(threadSubject('Fwd: q4 figures '), 'q4 figures');
+  assert.notEqual(threadSubject('Payroll'), threadSubject('Q4 figures'));
+});
