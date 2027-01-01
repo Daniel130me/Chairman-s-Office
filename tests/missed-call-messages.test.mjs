@@ -25,3 +25,18 @@ test('fallback voicemail preserves caller and recipient roles',()=>{
 });
 
 test('both missed and declined outgoing calls may receive a follow-up message',()=>{assert.deepEqual(outgoingFollowupStatuses,['missed','declined']);});
+
+// Seen live: on a day every background provider was rate-limited or unpaid, a declined caller's
+// follow-up failed every attempt because background work is kept off the provider reserved for
+// the Chairman's own messages. A follow-up is a message he reads, so it uses that order.
+test('missed-call follow-ups use the Chairman-message provider order and never lapse silently', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {orderForPurpose} = await import('../lib/provider-health.mjs');
+  const src = readFileSync('lib/missed-call-messages.mjs', 'utf8');
+  assert.equal((src.match(/\{json:true,fallback:null,purpose:FOLLOWUP_PURPOSE\}/g) || []).length, 2);
+  assert.match(src, /const FOLLOWUP_PURPOSE='text';/);
+  assert.match(src, /Missed-call follow-up lapsed after failed attempts/);
+  const order = ['groq', 'freeai', 'gemini', 'openrouter', 'cloudflare'];
+  assert.equal(orderForPurpose(order, {purpose: 'text', background: true})[0], 'cloudflare');
+  assert.ok(!orderForPurpose(order, {background: true}).includes('cloudflare'));
+});
