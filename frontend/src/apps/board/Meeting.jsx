@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import RichText from '../../RichText.jsx';
-import { ChevronLeft, Send, Volume2, VolumeX, Check } from 'lucide-react';
-import { api, shortTime } from '../../api.js';
+import { ChevronLeft, Volume2, VolumeX, Check, Mic, MicOff, MessageSquare, Hand, EllipsisVertical, PhoneOff, Users, Captions, Gavel, RefreshCw } from 'lucide-react';
+import { api } from '../../api.js';
 import { useRealtimeMeetingMic } from '../../useRealtimeMeetingMic.js';
 import { useMeetingMic } from '../../useMeetingMic.js';
 import { mayAutoDebate } from '../../meeting-overlap.mjs';
 import { useExecutiveVoice } from '../../useExecutiveVoice.js';
 import { Avatar } from '../../ui/Avatar.jsx';
 import { useSheet, askText } from '../../ui/sheet/useSheet.js';
-import { Collapsible } from '../../ui/Collapsible.jsx';
+import { MeetingTiles, MeetingSheet, ChatPanel, ResolutionsPanel } from './meeting-parts.jsx';
+
+/** How long the last remark stays as a caption once its voice has finished, in ms. */
+const CAPTION_LINGER_MS = 6000;
 export function Meeting({ m, state, onBack, onChange, notify }) {
   const { ask, confirm } = useSheet();
   const [text, setText] = useState(''),
@@ -18,8 +20,14 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
     [voiceEnabled, setVoiceEnabled] = useState(true),
     [autoDebate, setAutoDebate] = useState(false),
     [overlapEnabled, setOverlapEnabled] = useState(false),
-    [roundProgress, setRoundProgress] = useState({ saved: 0, expected: 0 });
-  const chatEndRef = useRef(),
+    [roundProgress, setRoundProgress] = useState({ saved: 0, expected: 0 }),
+    // Which sheet is open over the meeting: 'chat', 'people', 'votes', 'more' or none.
+    [panel, setPanel] = useState(null),
+    [captionsOn, setCaptionsOn] = useState(true),
+    [seenTurns, setSeenTurns] = useState(0),
+    [lingerTurn, setLingerTurn] = useState(null);
+  const firstLoad = useRef(true),
+    joinedTurns = useRef(Infinity),
     active = useRef(true),
     recognizer = useRef(null),
     speakingLock = useRef(false),
@@ -235,6 +243,12 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
     if (!active.current || pollToken.current !== token) return;
     voice.markHistory(turnResult.turns);
     setTurns(turnResult.turns);
+    // What was said before he joined is not new to him: only later remarks count as unread.
+    if (firstLoad.current) {
+      firstLoad.current = false;
+      joinedTurns.current = turnResult.turns.length;
+      setSeenTurns(turnResult.turns.length);
+    }
     const current = roundResult.rounds.find(r => ['pending', 'running'].includes(r.status));
     if (current) {
       setRoundProgress({ saved: current.responses_saved, expected: current.expected_responses });
@@ -258,8 +272,21 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
       recognizer.current?.abort();
     };
   }, [m.id]);
+  // While the chat is open everything in it counts as read; closed, new remarks show a count.
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (panel === 'chat') setSeenTurns(turns.length);
+  }, [panel, turns.length]);
+  // The newest remark stays on screen as a caption for a few seconds after it arrives.
+  // Only remarks made after he joined are captioned; his own clear the caption at once.
+  useEffect(() => {
+    const latest = turns[turns.length - 1];
+    if (!latest || turns.length <= joinedTurns.current || !latest.contact_id) {
+      setLingerTurn(null);
+      return;
+    }
+    setLingerTurn(latest);
+    const timer = setTimeout(() => setLingerTurn(null), CAPTION_LINGER_MS);
+    return () => clearTimeout(timer);
   }, [turns.length]);
   async function continueDebate() {
     if (!debateSource || speakingLock.current || ended || busy) return;
@@ -420,279 +447,265 @@ export function Meeting({ m, state, onBack, onChange, notify }) {
       }
     }
   }
+  const talkingId = voice.overlapSpeaker || voice.speaker;
+  // Caption: what the person speaking now is saying, else the last remark for a moment.
+  const speakingTurn = talkingId ? [...turns].reverse().find(t => t.contact_id === talkingId) : null;
+  // While replies are still coming and no one is speaking, say so rather than replay an old line.
+  const captionTurn = speakingTurn || (currentRound ? null : lingerTurn);
+  const unread = Math.max(0, turns.length - seenTurns);
+  const micOn = micActive || listening;
+  const motions = (state.boardMotions || []).filter(x => x.meeting_id === m.id);
+  const directedName = members.find(c => c.id === directed)?.name;
+  // The mic button speaks one remark by voice; if an always-on mic is running, it turns it off.
+  function toggleMic() {
+    if (micActive) {
+      mic.stop();
+      streamMic.stop();
+      return;
+    }
+    dictate(true);
+  }
+  async function hangUp() {
+    if (busy || currentRound) {
+      notify('Wait for the current replies to finish, or take the floor first.');
+      return;
+    }
+    const ok = await confirm({
+      title: 'End the meeting?',
+      message: 'The minutes are filed in Documents for everyone who attended.',
+      confirmLabel: 'End meeting',
+      cancelLabel: 'Stay',
+      danger: true,
+    });
+    if (ok) await end();
+  }
+  async function askAlwaysOnMic(kind) {
+    const streaming = kind === 'streaming';
+    const ok = await confirm({
+      title: streaming ? 'Turn on the streaming mic?' : 'Turn on the hands-free mic?',
+      message: streaming
+        ? 'Your microphone stays open and the board follows you word by word, including background sound while it is on. Only what you finish saying goes into the minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom or put the phone away.'
+        : 'The board will hear you without you pressing a button. What you say is written into the meeting minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom.',
+      confirmLabel: 'Turn on',
+    });
+    if (!ok) return;
+    setPanel(null);
+    void (streaming ? streamMic.start() : mic.start());
+  }
   return (
-    <div className="meeting-app">
-      <div className="meeting-top">
+    <div className="meeting-app meet">
+      <div className="meet-top">
         <button className="icon-circle" onClick={onBack} aria-label="Back">
           <ChevronLeft />
         </button>
         <div>
           <b>{m.title}</b>
-          <small>{ended ? 'Meeting concluded' : 'In session'}</small>
+          <small>
+            {ended ? 'Meeting ended' : members.length + 1 + ' in the meeting'}
+            {directedName && !ended ? ' · Speaking to ' + directedName.split(' ')[0] : ''}
+          </small>
         </div>
         <button
           className="icon-circle"
           onClick={toggleVoice}
-          title={voiceEnabled ? 'Turn executive voice playback off' : 'Turn executive voice playback on'}
-          aria-label={voiceEnabled ? 'Turn executive voice playback off' : 'Turn executive voice playback on'}
-          aria-pressed={voiceEnabled}
+          aria-label={voiceEnabled ? 'Mute the board' : 'Unmute the board'}
+          aria-pressed={!voiceEnabled}
         >
           {voiceEnabled ? <Volume2 /> : <VolumeX />}
         </button>
       </div>
-      <div className="participant-strip">
-        {members.map(c => (
-          <div
-            key={c.id}
-            className={voice.speaker === c.id || voice.overlapSpeaker === c.id ? 'speaking-participant' : ''}
-            role="button"
-            tabIndex={0}
-            title={'Address ' + c.name}
-            onClick={() => setDirected(c.id)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ' ') setDirected(c.id);
-            }}
-          >
-            <Avatar name={c.name} size={54} />
-            <small>
-              {c.name.split(' ')[0]}
-              {voice.overlapSpeaker === c.id
-                ? ' · Interjecting'
-                : voice.speaker === c.id
-                  ? ' · Speaking'
-                  : ''}
-            </small>
-          </div>
-        ))}
-      </div>
-      <div className="meeting-chat">
-        <div className="meeting-note">
-          PRIVATE & CONFIDENTIAL · {members.length} PARTICIPANTS ·{' '}
-          {voiceEnabled ? 'VOICE PLAYBACK ON' : 'VOICE PLAYBACK OFF'}
-          {(voice.speaker || currentRound) && <button onClick={takeFloor}>Take the floor</button>}
-        </div>
-        {turns.map(t => (
-          <div className="speaker-turn" key={t.id}>
-            <Avatar name={t.speaker} size={35} />
-            <div>
-              <strong>{t.speaker}</strong>
-              <RichText text={t.message} />
-              <small>{shortTime(t.created_at)}</small>
-              {t.delivery_style === 'interjection' && <small> · Brief interjection</small>}
-              {t.contact_id && voiceEnabled && (
-                <button type="button" onClick={() => voice.replay(t)}>
-                  Replay voice
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-        {currentRound && (
-          <div className="meeting-note">
-            The executives are discussing your remarks. {roundProgress.saved} of {roundProgress.expected}{' '}
-            responses recorded…
+      <div className="meet-stage">
+        <MeetingTiles
+          members={members}
+          speaker={voice.speaker}
+          overlapSpeaker={voice.overlapSpeaker}
+          directed={directed}
+          onAddress={ended ? () => {} : setDirected}
+          you={{ name: 'You', micOn }}
+        />
+        {ended && (
+          <div className="meet-ended" role="status">
+            <Check size={20} aria-hidden="true" /> Meeting ended. Minutes filed in Documents.
           </div>
         )}
-        <div className="content-section">
-          <h3>Board resolutions</h3>
-          {(state.boardMotions || [])
-            .filter(x => x.meeting_id === m.id)
-            .map(x => (
-              <div className="detail-section" key={x.id}>
-                <b>
-                  {x.title} · {x.status}
-                </b>
-                <RichText text={x.proposal} />
-                {(state.boardVotes || [])
-                  .filter(v => v.motion_id === x.id)
-                  .map(v => (
-                    <div key={v.id}>
-                      <p>
-                        {v.name}: {v.vote || 'Awaiting vote'}
-                      </p>
-                      {v.rationale && <RichText text={v.rationale} />}
-                    </div>
-                  ))}
-                {x.chairman_reason && <p>Decision: {x.chairman_reason}</p>}
-                {['recommended', 'not-recommended', 'no-quorum'].includes(x.status) && (
-                  <>
-                    {x.status !== 'no-quorum' && (
-                      <button disabled={motionBusy} onClick={() => decideMotion(x, 'adopted')}>
-                        Adopt resolution
-                      </button>
-                    )}
-                    <button disabled={motionBusy} onClick={() => decideMotion(x, 'rejected')}>
-                      Reject resolution
-                    </button>
-                  </>
-                )}
-              </div>
-            ))}
-          {!ended && (
-            <Collapsible title="Propose a resolution" description="Ask the board for an advisory vote">
-              <form className="form-card" aria-busy={motionBusy} onSubmit={createMotion}>
-                <label>
-                  Motion title
-                  <input required value={motionTitle} onChange={e => setMotionTitle(e.target.value)} />
-                </label>
-                <label>
-                  Proposed resolution
-                  <textarea required value={motionText} onChange={e => setMotionText(e.target.value)} />
-                </label>
-                <button type="submit" className="primary-btn" disabled={motionBusy}>
-                  Open advisory vote
-                </button>
-              </form>
-            </Collapsible>
-          )}
-          <button disabled={motionBusy} onClick={() => onChange()}>
-            Refresh votes
+        {!ended && captionsOn && (captionTurn || streamMic.caption || currentRound) && (
+          <div className="meet-caption" aria-live="polite">
+            {streamMic.caption && !captionTurn ? (
+              <>
+                <b>You</b> {streamMic.caption}
+              </>
+            ) : captionTurn ? (
+              <>
+                <b>{captionTurn.speaker}</b> {captionTurn.message}
+              </>
+            ) : (
+              <span className="muted">
+                The board is considering your remarks. {roundProgress.saved} of {roundProgress.expected} replied so far.
+              </span>
+            )}
+          </div>
+        )}
+        {!ended && !panel && (
+          <div className="meet-prompts">
+            {debateSource && members.length > 1 && !busy && !voice.speaker && (
+              <button type="button" onClick={continueDebate}>
+                Let them debate further
+              </button>
+            )}
+            {recoverable && (
+              <button type="button" onClick={retryDiscussion}>
+                Some replies were missed. Resume
+              </button>
+            )}
+            {micActive && (
+              <span className="meet-mic-state">
+                {streamMic.active ? 'Streaming mic: ' + streamMic.phase : 'Hands-free mic: ' + mic.phase}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      {ended ? (
+        <div className="meet-controls ended">
+          <button type="button" className="meet-wide" onClick={() => setPanel('chat')}>
+            <MessageSquare size={20} /> Transcript
+          </button>
+          <button type="button" className="meet-wide" onClick={() => setPanel('votes')}>
+            <Gavel size={20} /> Votes
           </button>
         </div>
-        <div ref={chatEndRef} />
-      </div>
-      {!ended ? (
-        <div className="meeting-compose">
-          {debateSource && members.length > 1 && !busy && !voice.speaker && (
-            <div className="meeting-note">
-              <button type="button" onClick={continueDebate}>
-                Let the executives debate further
-              </button>
-            </div>
-          )}
-          {recoverable && (
-            <div className="meeting-note">
-              Some replies were unavailable. Saved statements remain intact.{' '}
-              <button type="button" onClick={retryDiscussion}>
-                Resume missing responses
-              </button>
-            </div>
-          )}
-          <label className="meeting-address">
-            To
-            <select value={directed} onChange={e => setDirected(e.target.value)}>
-              <option value="">Entire board</option>
-              {members.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name} · {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {micActive ? (
-            <div className="meeting-note" role="status">
-              {streamMic.active ? 'Streaming microphone: ' + streamMic.phase : 'Microphone: ' + mic.phase} ·{' '}
+      ) : (
+        <div className="meet-controls" role="toolbar" aria-label="Meeting controls">
+          <button type="button" className={'meet-btn' + (micOn ? ' on' : ' off')} onClick={toggleMic} aria-pressed={micOn} aria-label={micActive ? 'Turn the always-on mic off' : listening ? 'Stop speaking' : 'Speak to the board'}>
+            {micOn ? <Mic /> : <MicOff />}
+          </button>
+          <button type="button" className={'meet-btn' + (captionsOn ? ' lit' : '')} onClick={() => setCaptionsOn(v => !v)} aria-pressed={captionsOn} aria-label={captionsOn ? 'Turn captions off' : 'Turn captions on'}>
+            <Captions />
+          </button>
+          <button type="button" className="meet-btn" onClick={takeFloor} disabled={!voice.speaker && !currentRound} aria-label="Take the floor">
+            <Hand />
+          </button>
+          <button type="button" className="meet-btn" onClick={() => setPanel('chat')} aria-label={unread ? 'Chat, ' + unread + ' new' : 'Chat'}>
+            <MessageSquare />
+            {unread > 0 && <span className="meet-badge">{unread > 99 ? '99+' : unread}</span>}
+          </button>
+          <button type="button" className="meet-btn" onClick={() => setPanel('more')} aria-label="More options">
+            <EllipsisVertical />
+          </button>
+          <button type="button" className="meet-btn hang" onClick={hangUp} aria-label="End meeting">
+            <PhoneOff />
+          </button>
+        </div>
+      )}
+      {panel === 'chat' && (
+        <MeetingSheet title={ended ? 'Transcript' : 'In-meeting chat'} onClose={() => setPanel(null)} tall>
+          <ChatPanel
+            turns={turns}
+            members={members}
+            directed={directed}
+            setDirected={setDirected}
+            text={text}
+            setText={setText}
+            onSend={() => speak(undefined, !!currentRound)}
+            onDictate={() => dictate(false)}
+            listening={listening}
+            busy={busy && !currentRound}
+            ended={ended}
+            currentRound={currentRound}
+            retryText={retryText}
+          />
+        </MeetingSheet>
+      )}
+      {panel === 'people' && (
+        <MeetingSheet title="People" onClose={() => setPanel(null)}>
+          <div className="meet-sheet-body">
+            <p className="muted">Tap someone to speak to them directly. Tap again for everyone.</p>
+            {members.map(c => (
               <button
                 type="button"
-                onClick={() => {
-                  mic.stop();
-                  streamMic.stop();
-                }}
+                key={c.id}
+                className={'meet-person' + (directed === c.id ? ' selected' : '')}
+                aria-pressed={directed === c.id}
+                onClick={() => setDirected(directed === c.id ? '' : c.id)}
+                disabled={ended}
               >
-                Turn mic off
+                <Avatar name={c.name} size={40} />
+                <span>
+                  <b>{c.name}</b>
+                  <small>
+                    {c.title}
+                    {talkingId === c.id ? ' · Speaking' : ''}
+                  </small>
+                </span>
+                {directed === c.id && <Check size={18} aria-hidden="true" />}
               </button>
-              {streamMic.caption && <p aria-live="polite">Live caption: {streamMic.caption}</p>}
-            </div>
-          ) : null}
-          <textarea
-            aria-label="Address the board"
-            value={text}
-            onChange={e => setText(e.target.value)}
-            placeholder="Address the board or ask a question…"
-            rows={2}
+            ))}
+          </div>
+        </MeetingSheet>
+      )}
+      {panel === 'votes' && (
+        <MeetingSheet title="Votes" onClose={() => setPanel(null)} tall>
+          <ResolutionsPanel
+            motions={motions}
+            votes={state.boardVotes || []}
+            ended={ended}
+            motionBusy={motionBusy}
+            motionTitle={motionTitle}
+            setMotionTitle={setMotionTitle}
+            motionText={motionText}
+            setMotionText={setMotionText}
+            onCreate={createMotion}
+            onDecide={decideMotion}
+            onRefresh={() => onChange()}
           />
-          <div className="meeting-actions">
-            <button className="text-danger" onClick={end} disabled={!!currentRound || busy}>
-              Conclude
+        </MeetingSheet>
+      )}
+      {panel === 'more' && (
+        <MeetingSheet title="More" onClose={() => setPanel(null)}>
+          <div className="meet-sheet-body meet-menu">
+            <button type="button" className="meet-item" onClick={() => setPanel('people')}>
+              <Users size={20} /> People <small>{members.length + 1}</small>
             </button>
-            <button type="button" disabled={micActive} onClick={() => dictate(false)}>
-              {listening ? 'Stop mic' : 'Dictate'}
+            <button type="button" className="meet-item" onClick={() => setPanel('votes')}>
+              <Gavel size={20} /> Votes <small>{motions.length || ''}</small>
             </button>
-            <button type="button" disabled={micActive} onClick={() => dictate(true)}>
-              {listening ? 'Stop mic' : 'Speak by voice'}
-            </button>
+            <label className="meet-item">
+              <input
+                type="checkbox"
+                checked={autoDebate}
+                onChange={e => {
+                  holdAuto.current = false;
+                  setAutoDebate(e.target.checked);
+                }}
+              />
+              Let them keep debating
+            </label>
+            <label className="meet-item">
+              <input type="checkbox" checked={overlapEnabled} onChange={e => setOverlapEnabled(e.target.checked)} />
+              Let people cut in briefly
+            </label>
+            {!micActive && (
+              <button type="button" className="meet-item" disabled={!mic.supported || listening} onClick={() => askAlwaysOnMic('hands-free')}>
+                <Mic size={20} /> Hands-free mic
+              </button>
+            )}
+            {!micActive && streamingAvailable && (
+              <button type="button" className="meet-item" disabled={!streamMic.supported || listening} onClick={() => askAlwaysOnMic('streaming')}>
+                <Mic size={20} /> Streaming mic
+              </button>
+            )}
             <button
-              className="primary-mini"
-              onClick={() => speak(undefined, !!currentRound)}
-              disabled={micCapturing}
+              type="button"
+              className="meet-item"
+              onClick={() => {
+                setPanel(null);
+                refreshDiscussion().catch(e => notify(e.message));
+              }}
             >
-              <Send size={18} /> {currentRound ? 'Interrupt & speak' : 'Speak'}
-            </button>
-            <button type="button" onClick={() => refreshDiscussion().catch(e => notify(e.message))}>
-              Refresh
+              <RefreshCw size={20} /> Refresh the discussion
             </button>
           </div>
-          {retryText && <small>Unconfirmed submission retained in the text box for retry.</small>}
-          {/* Settings for how the meeting runs stay one tap away so the chat keeps its room. */}
-          <details className="meeting-options">
-            <summary>Meeting options</summary>
-            <div className="meeting-option-list">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={autoDebate}
-                  onChange={e => {
-                    holdAuto.current = false;
-                    setAutoDebate(e.target.checked);
-                  }}
-                />{' '}
-                Let them keep debating
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={overlapEnabled}
-                  onChange={e => setOverlapEnabled(e.target.checked)}
-                />{' '}
-                Let executives cut in briefly
-              </label>
-            </div>
-            {!micActive && (
-              <div className="card-actions">
-                <button
-                  type="button"
-                  disabled={!mic.supported || listening}
-                  onClick={async () => {
-                    if (
-                      await confirm({
-                        title: 'Turn on the hands-free mic?',
-                        message:
-                          'The board will hear you without you pressing a button. What you say is written into the meeting minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom.',
-                        confirmLabel: 'Turn on',
-                      })
-                    )
-                      void mic.start();
-                  }}
-                >
-                  Enable hands-free mic
-                </button>
-                {streamingAvailable && (
-                  <button
-                    type="button"
-                    disabled={!streamMic.supported || listening}
-                    onClick={async () => {
-                      if (
-                        await confirm({
-                          title: 'Turn on the streaming mic?',
-                          message:
-                            'Your microphone stays open and the board follows you word by word, including background sound while it is on. Only what you finish saying goes into the minutes. Headphones help avoid echo. The microphone turns off when you leave the boardroom or put the phone away.',
-                          confirmLabel: 'Turn on',
-                        })
-                      )
-                        void streamMic.start();
-                    }}
-                  >
-                    Enable streaming mic
-                  </button>
-                )}
-              </div>
-            )}
-          </details>
-        </div>
-      ) : (
-        <div className="meeting-concluded">
-          <Check size={18} /> Minutes filed in Documents
-        </div>
+        </MeetingSheet>
       )}
     </div>
   );
