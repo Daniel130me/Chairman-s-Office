@@ -3,6 +3,7 @@ import {withDateCheck} from '../../lib/date-check.mjs';
 import {isPublicHoliday,countryOf} from '../../lib/important-dates.mjs';
 import {competitorActivity} from '../../lib/competitor-briefing.mjs';
 import {withPromiseCheck} from '../../lib/promise-check.mjs';
+import {followThroughOnPromise} from '../../lib/promise-followthrough.mjs';
 import {peopleBriefing,PEOPLE_ROLES} from '../../lib/people-briefing.mjs';
 import {meetingBriefingEntry,MEETING_RECORD_RULE,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS} from '../../lib/meeting-briefing.mjs';
 import {mergeTranscript} from '../../lib/executive-experience-rules.mjs';
@@ -276,6 +277,8 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
         // A text can take a moment to come back, like a busy person typing; a call cannot.
         {fallback:null,patient:true,purpose:'text'}
       ),{enabled:!queued}),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
+      // A promise that survived the rewrite is held to: it becomes real, tracked work (lib/promise-followthrough.mjs).
+      if(reply&&!queued)await followThroughOnPromise({user,world:w,contact:c,body,reply,outgoingId}).catch(error=>console.warn('[Reply] promise handoff not created',error.name||'Error'));
     }
   }
 
