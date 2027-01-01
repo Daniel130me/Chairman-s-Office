@@ -1287,7 +1287,18 @@ function App({}) {
                   {page === 'documents' && (
                     <Documents state={world} onBack={back} onOpen={d => go('document', d)} />
                   )}
-                  {page === 'document' && <Document d={detail} onBack={back} />}
+                  {page === 'document' && (
+                    <Document
+                      d={detail}
+                      state={world}
+                      onBack={back}
+                      onMessage={c => go('conversation', c)}
+                      notify={async text => {
+                        notify(text);
+                        await reload();
+                      }}
+                    />
+                  )}
                   {page === 'deals' && (
                     <Deals state={world} onBack={back} onChange={reload} notify={notify} />
                   )}
