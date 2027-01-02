@@ -180,8 +180,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .agenda-past .agenda-row{box-shadow:none;background:transparent;outline:1px solid var(--app-line);outline-offset:-1px}
 .agenda-past .agenda-row b{color:var(--app-ink-2);font-weight:var(--weight-medium)}
 .agenda-past .agenda-date{background:var(--app-card-2);color:var(--app-ink-2)}
-/* A meeting request whose time went by unanswered: outlined and muted, like a past entry. */
-.proposal-past{box-shadow:none;background:transparent;outline:1px solid var(--app-line);outline-offset:-1px;color:var(--app-ink-2)}
 .agenda-date{width:52px;height:52px;flex-shrink:0;border-radius:var(--radius-sm);background:var(--app-accent-soft);color:var(--app-accent-ink);display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.1}
 .agenda-date b{font-size:var(--text-lg)}
 .agenda-date small{font-size:var(--text-xs)}

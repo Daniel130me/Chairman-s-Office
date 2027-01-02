@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import RichText from '../../RichText.jsx';
-import { meetingProposalChoices, requestedDays } from '../../calendar-proposals.mjs';
+import { meetingProposalChoices } from '../../calendar-proposals.mjs';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { calendarTime, calendarDay, dayKey } from './calendar-time.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
@@ -14,8 +14,8 @@ const IN_PROGRESS_GRACE_HOURS = 6;
 /** Days shown in the week strip, starting today on the first page. */
 const STRIP_DAYS = 7;
 /**
- * How far back and ahead the week strip pages, in weeks. Two weeks back covers the
- * requests that still show as past (LAPSED_REQUEST_VISIBLE_DAYS on the server).
+ * How far back and ahead the week strip pages, in weeks: back far enough to look over
+ * what was held recently, ahead far enough for what is booked.
  */
 const EARLIEST_WEEK = -2;
 const LATEST_WEEK = 8;
@@ -49,11 +49,9 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
     if (openNew) onNewOpened?.();
     // Once, when the calendar first opens: the request is consumed on arrival.
   }, []);
-  // Requests still waiting on him, and requests whose time went by without a reply. The
-  // second stay in view as past, the way an unanswered invite does on a phone.
-  const allProposals = state.meetingProposals || [];
-  const proposals = allProposals.filter(p => !p.lapsed);
-  const pastProposals = allProposals.filter(p => p.lapsed);
+  // Requests still waiting on him. One that went unanswered is never shown on a day: he
+  // never accepted it, so it was not his meeting (it stays in the conversation it came from).
+  const proposals = state.meetingProposals || [];
   const appointments = (state.calendarEvents || [])
     .filter(e => e.status !== 'cancelled')
     .map(e => ({ ...e, calendarType: 'appointment', start_at: e.starts_at }));
@@ -97,24 +95,16 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
     first.setDate(first.getDate() + next * STRIP_DAYS);
     setSelectedDay(next === 0 ? todayKey : dayKey(first));
   }
-  // A request whose time went by unanswered sits, greyed, on the days it asked about.
-  const pastRequestsByDay = new Map();
-  for (const proposal of pastProposals)
-    for (const key of requestedDays(proposal.proposal_text, proposal.sent_at || proposal.created_at))
-      pastRequestsByDay.set(key, [...(pastRequestsByDay.get(key) || []), proposal]);
   // The chosen day lists everything on it, as a phone calendar does: what already happened
   // today stays in its place, shown as past, instead of leaving "Nothing booked".
   const onSelectedDay = allEntries.filter(e => dayKey(e.start_at) === selectedDay);
-  const requestsOnSelectedDay = pastRequestsByDay.get(selectedDay) || [];
-  const bookedDays = new Set([...allEntries.map(e => dayKey(e.start_at)), ...pastRequestsByDay.keys()]);
+  const bookedDays = new Set(allEntries.map(e => dayKey(e.start_at)));
   const later = entries.filter(e => dayKey(e.start_at) > selectedDay);
   const selectedDate = strip.find(d => d.key === selectedDay)?.date || new Date();
   const selectedLabel =
     selectedDay === todayKey
       ? 'Today'
       : selectedDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  // Tapping a past request on its day opens its card under Past requests.
-  const openPastRequest = id => document.getElementById('past-request-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const renderEntry = entry => {
     const zone = entry.calendarType === 'appointment' ? entry.timezone : null;
     const past = !stillAhead(entry);
@@ -216,23 +206,7 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
       </div>
       <div className="content-section">
         <h3>{selectedLabel}</h3>
-        {onSelectedDay.map(renderEntry)}
-        {requestsOnSelectedDay.map(proposal => (
-          <div key={'past-request:' + proposal.id} className="agenda-past">
-            <button className="agenda-row" onClick={() => openPastRequest(proposal.id)}>
-              <div className="agenda-date">
-                <b>{calendarDay(selectedDate, null, { day: 'numeric' })}</b>
-                <small>{calendarDay(selectedDate, null, { month: 'short' })}</small>
-              </div>
-              <div>
-                <b>Meeting request · {proposal.contact_name}</b>
-                <small>Not answered</small>
-              </div>
-              <ChevronRight size={19} />
-            </button>
-          </div>
-        ))}
-        {!onSelectedDay.length && !requestsOnSelectedDay.length && <p className="muted day-empty">Nothing booked.</p>}
+        {onSelectedDay.length ? onSelectedDay.map(renderEntry) : <p className="muted day-empty">Nothing booked.</p>}
       </div>
       {later.length > 0 && (
         <div className="content-section">
@@ -331,33 +305,6 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
                           : proposal.status === 'needs-chairman'
                             ? 'Ask Amara to follow up'
                             : 'Ask Amara to coordinate'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {pastProposals.length > 0 && (
-        <div className="content-section">
-          <h3>Past requests</h3>
-          {pastProposals.map(proposal => {
-            const firstName = proposal.contact_name.split(' ')[0];
-            return (
-              <div className="detail-section proposal-past" key={proposal.id} id={'past-request-' + proposal.id}>
-                <div className="section-heading">
-                  <b>
-                    {proposal.contact_name} · {proposal.contact_title}
-                  </b>
-                </div>
-                <div className="proposal-message">
-                  <RichText text={proposal.proposal_text} />
-                </div>
-                <p className="muted">
-                  Sent {calendarDay(proposal.sent_at || proposal.created_at, null, { weekday: 'short', day: 'numeric', month: 'short' })}. The times{' '}
-                  {firstName} offered have passed without a reply.
-                </p>
-                <button className="link-btn" disabled={!!coordinatingId} onClick={() => coordinate(proposal)}>
-                  {coordinatingId === proposal.id ? 'Arranging…' : 'Ask Amara for new times'}
                 </button>
               </div>
             );

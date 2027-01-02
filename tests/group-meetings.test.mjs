@@ -85,25 +85,12 @@ test('a request naming this week’s days lapses once the last of them has passe
   assert.match(source, /p\.proposal_text !~\* \$5 AND \(\$\{SENT_AT\}\)::date\+\$\{DAYS_TO_LAST_NAMED_WEEKDAY\}\+1<=now\(\)::date/);
 });
 
-// His steer (Jan 2): a request whose time has gone should stay in view, as it would on a
-// real phone, not vanish, and it should no longer sit as something waiting on him.
-test('a lapsed request stays in the Calendar as past, and Amara can ask for new times', async () => {
+// His correction (Jan 2): an unanswered request that lapses leaves the Calendar, since he
+// never accepted it; it stays in the conversation it came from.
+test('an expired request is not returned to the Calendar', async () => {
   const {readFileSync} = await import('node:fs');
-  const {LAPSED_REQUEST_VISIBLE_DAYS} = await import('../lib/calendar-actions.mjs');
-  assert.ok(Number.isInteger(LAPSED_REQUEST_VISIBLE_DAYS) && LAPSED_REQUEST_VISIBLE_DAYS > 7);
   const actions = readFileSync(new URL('../lib/calendar-actions.mjs', import.meta.url), 'utf8');
-  assert.match(actions, /OR \(p\.status='expired' AND \$\{SENT_AT\}>now\(\)/);
-  assert.match(actions, /lapsed:p\.status==='expired'/);
-  // Reviving it clears a time he picked earlier and tells Amara the old times have gone.
-  assert.match(actions, /SET chairman_preferred_start_at=NULL/);
-  assert.match(actions, /The times in it have passed without a reply, so ask for new ones/);
+  assert.match(actions, /WHERE p\.user_id=\$1 AND p\.status NOT IN \('scheduled','declined','expired'\)/);
   // After Amara's report, the request's own old times no longer expire it.
   assert.match(actions, /p\.status='awaiting-chairman' AND \$\{SENT_AT\}<now\(\)-\(\$3::int/);
-  const calendar = readFileSync(new URL('../frontend/src/apps/calendar/Calendar.jsx', import.meta.url), 'utf8');
-  assert.match(calendar, /const proposals = allProposals\.filter\(p => !p\.lapsed\)/);
-  assert.match(calendar, /Past requests/);
-  assert.match(calendar, /Ask Amara for new times/);
-  // A lapsed request never counts as waiting on him on the home screen.
-  const home = readFileSync(new URL('../frontend/src/shell/home-data.js', import.meta.url), 'utf8');
-  assert.match(home, /\['awaiting-chairman', 'needs-chairman'\]\.includes\(p\.status\)/);
 });
