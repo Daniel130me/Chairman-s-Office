@@ -95,3 +95,13 @@ test('Chief of Staff wording: right way round, no self-quoting, names who is wai
   assert.equal(waitingOnYouReply(['Farah Nasser', 'Ruth Mensah']), 'Farah and Ruth are both waiting on a time from you. Which one do you mean?');
   assert.equal(waitingOnYouReply(['Dr. Elena Kovács', 'Farah Nasser', 'Ruth Mensah']), 'Elena, Farah and Ruth are all waiting on a time from you. Which one do you mean?');
 });
+
+// Seen live: Omar Haddad (Helix, a competitor) offered to model a retention package for
+// the Chairman's own engineers.
+test('a rival is told he competes with the group and never advises the Chairman', async () => {
+  const {affiliationRule} = await import('../lib/human-voice.mjs');
+  const rule = affiliationRule({kind: 'competitor', company: 'Helix Industrial Systems'}, 'Node 71 Group');
+  assert.match(rule, /You compete with Node 71 Group: you pursue Helix Industrial Systems’s interests/);
+  assert.match(rule, /never advise him on how to beat you/);
+  assert.doesNotMatch(affiliationRule({kind: 'friend', company: 'Moretti Ventures'}, 'Node 71 Group'), /compete/);
+});
