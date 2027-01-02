@@ -71,3 +71,16 @@ test('short-notice requests lapse in two days and only each person\'s newest sta
   assert.equal((src.match(/UPDATE meeting_proposals p SET status='expired'/g) || []).length, 1);
   assert.match(src, /nm\.created_at>pm\.created_at/);
 });
+
+// Seen live: Aisha's Dec 30 "Thursday morning or Friday afternoon" still waited on the
+// Chairman on Jan 2, after both days had passed.
+test('a request naming this week’s days lapses once the last of them has passed', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {BEYOND_THIS_WEEK_PATTERN} = await import('../lib/calendar-actions.mjs');
+  const beyond = new RegExp(BEYOND_THIS_WEEK_PATTERN.replaceAll('\\m', '\\b').replaceAll('\\M', '\\b'), 'i');
+  // Pinned to a date or the next week: left to the week-long expiry.
+  for (const text of ['Could we meet next Thursday?', 'Tuesday 5 Jan works', 'How about Friday 1/8?']) assert.ok(beyond.test(text), text);
+  for (const text of ['Thursday morning or Friday afternoon?', 'I can do Monday at 10']) assert.ok(!beyond.test(text), text);
+  const source = readFileSync(new URL('../lib/calendar-actions.mjs', import.meta.url), 'utf8');
+  assert.match(source, /p\.proposal_text !~\* \$5 AND \(\$\{SENT_AT\}\)::date\+\$\{DAYS_TO_LAST_NAMED_WEEKDAY\}\+1<=now\(\)::date/);
+});
