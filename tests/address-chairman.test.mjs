@@ -136,3 +136,16 @@ test('the text route reads a closing without asking anyone to reply', async () =
   assert.match(source, /channel==='chat'&&!sourceCallId&&isClosingText\(/);
   assert.match(source, /SET reply_expected=false WHERE id=\$1 AND user_id=\$2/);
 });
+
+// Seen live: a safety regulator's text read "Good evening, chairman. i wanted to quickly
+// touch base… let me know… thanks." A phone keyboard would have capitalised it.
+test('a text reads as a phone keyboard would have left it', async () => {
+  const {phoneCapitalisation} = await import('../lib/human-voice.mjs');
+  assert.equal(phoneCapitalisation('Good evening. i wanted to touch base. i’m reviewing it. let me know. thanks.'),
+    'Good evening. I wanted to touch base. I’m reviewing it. Let me know. Thanks.');
+  assert.equal(phoneCapitalisation("so i'll do it (i think)"), "so I'll do it (I think)");
+  // Abbreviations are not sentence ends, and careful text is left as it is.
+  assert.equal(phoneCapitalisation('Priced in U.S. dollars. i think so'), 'Priced in U.S. dollars. I think so');
+  assert.equal(phoneCapitalisation('I said it. fine.'), 'I said it. fine.');
+  assert.equal(phoneCapitalisation('iPhone and Wi-Fi are fine.'), 'iPhone and Wi-Fi are fine.');
+});
