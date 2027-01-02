@@ -80,3 +80,18 @@ test('outsiders speak for their own firm; only staff say "we" about his group', 
   assert.equal(fs.readFileSync('lib/missed-call-messages.mjs', 'utf8').match(/affiliationRule\(contact\)/g).length, 2);
   assert.match(fs.readFileSync('lib/autonomous-communications.mjs', 'utf8'), /affiliationRule\(speaker\)/);
 });
+
+// Seen live in Amara's messages on Jan 2.
+test('Chief of Staff wording: right way round, no self-quoting, names who is waiting', async () => {
+  const {callerSideFollowup} = await import('../lib/voicemail-rules.mjs');
+  const {colleagueCallReportText, waitingOnYouReply} = await import('../lib/human-voice.mjs');
+  assert.equal(callerSideFollowup('Hi, missed your call about the morning briefing.'), 'Hi, tried to catch you about the morning briefing.');
+  assert.equal(callerSideFollowup('Sorry, I missed your call earlier.'), 'I tried to catch you earlier.');
+  assert.equal(callerSideFollowup('Missed your call. Ring me.'), 'Tried to catch you. Ring me.');
+  assert.equal(callerSideFollowup('Tried you twice, call me back.'), 'Tried you twice, call me back.');
+  const recap = colleagueCallReportText({recipientName: 'Farah Nasser', outcome: 'completed', recipientLastWords: 'Farah sent three slots (WAT): Mon 4 Jan 10:00.'});
+  assert.equal(recap, 'Just spoke to Farah. Farah sent three slots (WAT): Mon 4 Jan 10:00.');
+  assert.match(colleagueCallReportText({recipientName: 'Ruth Mensah', outcome: 'completed', recipientLastWords: 'Tuesday works.'}), /Ruth said: “Tuesday works\.”/);
+  assert.equal(waitingOnYouReply(['Farah Nasser', 'Ruth Mensah']), 'Farah and Ruth are both waiting on a time from you. Which one do you mean?');
+  assert.equal(waitingOnYouReply(['Dr. Elena Kovács', 'Farah Nasser', 'Ruth Mensah']), 'Elena, Farah and Ruth are all waiting on a time from you. Which one do you mean?');
+});
