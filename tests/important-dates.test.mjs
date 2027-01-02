@@ -52,7 +52,10 @@ test('a meeting slot on a public holiday is rewritten once, and kept if it stays
 
 test('no routine briefing on a public holiday; replies and calls know the holidays', () => {
   assert.ok(readFileSync('lib/world-engine.mjs', 'utf8').includes('if(chief&&!holiday)for(const [kind,time,subject]'));
-  assert.equal((readFileSync('backend/src/world.mjs', 'utf8').match(/isHoliday:day=>isPublicHoliday\(countryOf\(w\.region\),day\)/g) || []).length, 2);
+  // Both text reply paths build their checks in replyChecks, which knows the holidays.
+  const world = readFileSync('backend/src/world.mjs', 'utf8');
+  assert.match(world, /isHoliday:day=>isPublicHoliday\(countryOf\(world\.region\),day\)/);
+  assert.equal((world.match(/replyChecks\(\{world:w,/g) || []).length, 2);
   assert.ok(readFileSync('lib/colleague-calls.mjs', 'utf8').includes('region:world?.region'));
 });
 

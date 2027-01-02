@@ -31,7 +31,7 @@ test('a wrong date is written again once; still wrong means nothing is sent', as
 });
 
 test('replies, voicemails and stakeholder messages all go through the date check', () => {
-  assert.ok(readFileSync('backend/src/world.mjs', 'utf8').includes('withDateCheck('));
+  assert.ok(readFileSync('backend/src/world.mjs', 'utf8').includes('...dateChecks({now:presentMoment(world),'));
   assert.ok(readFileSync('lib/missed-call-messages.mjs', 'utf8').includes('withDateCheck('));
   assert.ok(readFileSync('lib/stakeholder-world.mjs', 'utf8').includes('withDateCheck('));
 });
@@ -43,7 +43,8 @@ test('"schedule another time with her" is an instruction Amara acts on, live or 
   for (const no of ['How did the review go?', 'Thanks Amara', 'What time is it in Berlin?', 'Find out what time the shipment arrives']) assert.ok(!asksToSchedule(no), no);
   const world = readFileSync('backend/src/world.mjs', 'utf8');
   assert.equal((world.match(/handleChiefOfStaffCalendarRequest\(\{user,world:w,contact/g) || []).length, 2);
-  assert.equal((world.match(/withDateCheck\(note=>withRepeatCheck\(repeatNote=>withPromiseCheck\(promiseNote=>withBookingCheck\(bookingNote=>ask\(system\+note\+repeatNote\+promiseNote\+bookingNote/g) || []).length, 2);
+  assert.equal((world.match(/runReplyChecks\(note=>ask\(system\+note,/g) || []).length, 2);
+  assert.match(world, /\.\.\.dateChecks\(\{now:presentMoment\(world\),isHoliday:/);
 });
 
 test('"with her" means the one pending person the conversation was just about', async () => {

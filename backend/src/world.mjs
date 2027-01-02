@@ -3,10 +3,10 @@ import {CalendarConflictError} from '../../lib/calendar-events.mjs';
 import {travelClash,tripsAround} from '../../lib/travel-conflicts.mjs';
 import {travelBriefing} from '../../lib/travel-briefing.mjs';
 import {compactPsychology} from '../../lib/prompt-compaction.mjs';
-import {withDateCheck} from '../../lib/date-check.mjs';
+import {dateChecks} from '../../lib/date-check.mjs';
 import {isPublicHoliday,countryOf} from '../../lib/important-dates.mjs';
 import {competitorActivity} from '../../lib/competitor-briefing.mjs';
-import {withPromiseCheck} from '../../lib/promise-check.mjs';
+import {promiseCheck} from '../../lib/promise-check.mjs';
 import {followThroughOnPromise} from '../../lib/promise-followthrough.mjs';
 import {peopleBriefing,PEOPLE_ROLES} from '../../lib/people-briefing.mjs';
 import {meetingBriefingEntry,MEETING_RECORD_RULE,MEETING_MINUTES_CHARS,MEETING_BRIEFING_DAYS} from '../../lib/meeting-briefing.mjs';
@@ -53,8 +53,9 @@ import {normaliseContactExpertise} from '../../lib/contact-expertise.mjs';
 import {handleDelegatedColleagueCall} from '../../lib/character-delegation.mjs';
 import {handleChiefOfStaffCalendarRequest,recordMeetingProposalFromMessage,syncMeetingProposals,meetingProposalSnapshot} from '../../lib/calendar-actions.mjs';
 import {humanizeCharacterText,HUMAN_VOICE_RULES,affiliationRule,isClosingText} from '../../lib/human-voice.mjs';
-import {withRepeatCheck} from '../../lib/repeat-check.mjs';
-import {withBookingCheck} from '../../lib/booking-check.mjs';
+import {repeatCheck} from '../../lib/repeat-check.mjs';
+import {bookingCheck} from '../../lib/booking-check.mjs';
+import {runReplyChecks} from '../../lib/reply-checks.mjs';
 import {groundingContext} from '../../lib/desk-context.mjs';
 import {handoffContext,routeChairmanText} from '../../lib/chairman-handoffs.mjs';
 import {standingOrdersText} from '../../lib/standing-orders.mjs';
@@ -127,10 +128,22 @@ async function fullState(userId){const world=await one('SELECT * FROM worlds WHE
 // Caps a JSON evidence block. Voice calls send the prompt with every reply, so the
 // heavy blocks are shortened there (latency, provider token-per-minute limits).
 const evidence=(value,limit)=>{const text=JSON.stringify(value??null);return limit&&text.length>limit?text.slice(0,limit)+'…(truncated)':text;};
-// Caps per evidence block, for calls and texts alike. Uncapped text prompts grew past
-// what the free and rate-limited providers accept (Groq HTTP 413), so replies failed.
-// documents: an executive must be able to walk the Chairman through a report they wrote
-// (reports are 120-300 word memos), so their latest two are carried in full.
+/**
+ * The checks a character's text reply must pass before the Chairman sees it, in one flat
+ * list (lib/reply-checks.mjs runs them, with at most one rewrite):
+ *  - dates: no past date or wrong weekday; a public-holiday slot is rewritten (lib/date-check.mjs);
+ *  - repeat: not their own last text pasted again (lib/repeat-check.mjs);
+ *  - promise: no promise of later work unless an action was queued (lib/promise-check.mjs);
+ *  - booking: no call or meeting called booked unless one is (lib/booking-check.mjs).
+ */
+function replyChecks({world,lastOwn,queued,booked}){
+  return [
+    ...dateChecks({now:presentMoment(world),isHoliday:day=>isPublicHoliday(countryOf(world.region),day)}),
+    repeatCheck(lastOwn),
+    ...(queued?[]:[promiseCheck]),
+    ...(booked?[]:[bookingCheck])
+  ];
+}
 /** Upcoming calls and meetings with the Chairman listed in a character's briefing. */
 const BOOKED_WITH_CHAIRMAN_LIMIT=5;
 /** The briefing line on what is really booked with the Chairman, with the rule that goes with it. */
@@ -138,6 +151,10 @@ function bookedRule(events,timezone){
   const list=events.map(e=>e.title+' at '+new Date(e.starts_at).toLocaleString('en-GB',{timeZone:timezone,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})).join('; ');
   return 'Calls and meetings with the Chairman on his calendar (authoritative): '+(list||'none')+'. A call or meeting with him is booked only if it is there or among the Boardroom meetings below. If earlier messages speak of one that is not, it was never booked: say it still needs a time, and never hold him to it.';
 }
+// Caps per evidence block, for calls and texts alike. Uncapped text prompts grew past
+// what the free and rate-limited providers accept (Groq HTTP 413), so replies failed.
+// documents: an executive must be able to walk the Chairman through a report they wrote
+// (reports are 120-300 word memos), so their latest two are carried in full.
 const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:4500};
 
 // Lean text-reply briefing sizes (see lib/briefing-relevance.mjs).
@@ -317,7 +334,7 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
     const proposed=handoff||groupMeeting?null:await classifyBusinessAction(user,c,body,'message:'+outgoingId).catch(error=>{console.warn('Business action classification unavailable',error.name||'error');return {clarification:'Sorry, I’m not sure exactly what you want me to do, so I haven’t acted on it yet. Can you put it another way?'};});
     if(proposed?.clarification)reply=proposed.clarification;
     else{
-      // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
+      // Built once and reused if the reply checks ask for a rewrite (replyChecks, lib/reply-checks.mjs).
       const ccNames=recipients.cc.map(id=>everyone.find(p=>p.id===id)?.name).filter(Boolean);
       const facts={};
       const system=(await characterPrompt(user,c,history,w,{focus:body,facts}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.'+mailNote({role:'to',ccNames})+attachmentNote(attachedDocs):'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:'');
@@ -325,12 +342,11 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
       const queued=Boolean(handoff||groupMeeting||proposed);
       // Their own last text, so a reply that pastes it again is written anew (lib/repeat-check.mjs).
       const lastOwn=history.findLast(m=>m.direction==='incoming')?.body??null;
-      // A call or meeting only talked about is not treated as booked (lib/booking-check.mjs).
-      reply=await withDateCheck(note=>withRepeatCheck(repeatNote=>withPromiseCheck(promiseNote=>withBookingCheck(bookingNote=>ask(system+note+repeatNote+promiseNote+bookingNote,
+      reply=await runReplyChecks(note=>ask(system+note,
         (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
         // A text can take a moment to come back, like a busy person typing; a call cannot.
         {fallback:null,patient:true,purpose:'text'}
-      ),{enabled:!facts.bookedWithChairman}),{enabled:!queued}),lastOwn),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
+      ),replyChecks({world:w,lastOwn,queued,booked:facts.bookedWithChairman}));
       // A promise that survived the rewrite is held to: it becomes real, tracked work (lib/promise-followthrough.mjs).
       if(reply&&!queued)await followThroughOnPromise({user,world:w,contact:c,body,reply,outgoingId}).catch(error=>console.warn('[Reply] promise handoff not created',error.name||'Error'));
     }
@@ -397,15 +413,15 @@ export async function answerLateMessage(userId,outgoing){
     .catch(error=>{console.error('Late calendar request unavailable',error.code||error.name);return null;}):null;
   let reply=calendarAction?.reply||null;
   if(!reply){
-    // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
+    // Built once and reused if the reply checks ask for a rewrite (replyChecks, lib/reply-checks.mjs).
     const facts={};
     const system=(await characterPrompt(user,c,history,w,{focus:outgoing.body,facts}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.'+mailNote(mail.note)+attachmentNote(mail.attachments):'')+(mail.role==='cc'?'':' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine.')+' Never mention technical problems.';
     const lastOwn=history.findLast(m=>m.direction==='incoming')?.body??null;
-    reply=await withDateCheck(note=>withRepeatCheck(repeatNote=>withPromiseCheck(promiseNote=>withBookingCheck(bookingNote=>ask(system+note+repeatNote+promiseNote+bookingNote,
+    reply=await runReplyChecks(note=>ask(system+note,
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
       // Still the Chairman's own text or email, answered late: same providers as a live reply.
       {fallback:null,purpose:'text'}
-    ),{enabled:!facts.bookedWithChairman})),lastOwn),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
+    ),replyChecks({world:w,lastOwn,queued:false,booked:facts.bookedWithChairman}));
   }
   if(!reply)return false;
   await deliverCharacterReply({user,w,c,channel,body:outgoing.body,reply,outgoingId:outgoing.id,mailSubject:channel==='email'?normalizeMailSubject(outgoing.subject):null,replyCc:mail.replyCc});

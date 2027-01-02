@@ -31,7 +31,7 @@ test('writes the reply once more when it claims a booking, and only when the che
 test('both text reply paths run the booking check with what characterPrompt found', async () => {
   const {readFileSync} = await import('node:fs');
   const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
-  assert.equal((world.match(/withBookingCheck\(bookingNote=>ask\(system\+note\+repeatNote\+promiseNote\+bookingNote,/g) || []).length, 2);
-  assert.equal((world.match(/\{enabled:!facts\.bookedWithChairman\}/g) || []).length, 2);
+  assert.equal((world.match(/booked:facts\.bookedWithChairman\}\)/g) || []).length, 2);
+  assert.ok(world.includes('...(booked?[]:[bookingCheck])'));
   assert.match(world, /if\(facts\)facts\.bookedWithChairman=bookedWithChairman\.length>0\|\|upcomingMeetings\.length>0;/);
 });

@@ -33,6 +33,7 @@ test('a reply that does not repeat costs no extra call', async () => {
 
 test('the text route checks repeats, and outsiders get their affiliation again after the exchange', () => {
   const source = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
-  assert.equal((source.match(/withRepeatCheck\(repeatNote=>/g) || []).length, 2);
+  assert.ok(source.includes('repeatCheck(lastOwn),'));
+  assert.equal((source.match(/replyChecks\(\{world:w,lastOwn,/g) || []).length, 2);
   assert.match(source, /contact\.kind!=='internal'&&!meeting\?'Reminder: '\+affiliationRule\(contact,world\.name\)/);
 });
