@@ -46,3 +46,13 @@ test('derives the meeting subject instead of mistaking date options for the agen
  assert.equal(proposalAgenda(priya),'Discuss how Crown Meridian can support Node 71’s growth');
  assert.equal(proposalAgenda('I can make time tomorrow morning before the Berlin offers are signed.'),'Urgent discussion about the Berlin offers and the potential talent implications');
 });
+
+// Seen live: Samuel's "…to discuss the PulseWave integration, and I'll get it on the
+// calendar" showed the agenda "Discuss the PulseWave integration, and I'll get it on the calendar".
+test('an agenda stops where the sentence moves on to a next step', () => {
+  assert.equal(proposalAgenda('Let me know which slot works for you to discuss the PulseWave integration, and I’ll get it on the calendar.'), 'Discuss the PulseWave integration');
+  assert.equal(proposalAgenda('Can we discuss the retention budget so we can close it this week?'), 'Discuss the retention budget');
+  // A topic that contains "and" keeps it when no next step follows.
+  assert.equal(proposalAgenda('Could we discuss pricing and delivery dates?'), 'Discuss pricing and delivery dates');
+  assert.equal(proposalAgenda('I’d like a call about the supplier contract and let me know your times.'), 'the supplier contract');
+});
