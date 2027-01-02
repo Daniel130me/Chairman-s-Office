@@ -56,3 +56,18 @@ test('stale meeting requests lapse and the Chief of Staff never files one', asyn
   const room = readFileSync(new URL('../frontend/src/apps/board/Meeting.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(room, /Advisory votes do not authorize|conversational voice/);
 });
+
+// Seen live: Farah's "tomorrow morning" from Dec 31 was still a pending request on Jan 2,
+// beside an older request of hers.
+test('short-notice requests lapse in two days and only each person\'s newest stays open', async () => {
+  const src = (await import('node:fs')).readFileSync('lib/calendar-actions.mjs', 'utf8');
+  assert.match(src, /export const SHORT_NOTICE_REQUEST_EXPIRY_DAYS=2;/);
+  const {SHORT_NOTICE_PATTERN} = await import('../lib/calendar-actions.mjs').catch(() => ({SHORT_NOTICE_PATTERN: src.match(/SHORT_NOTICE_PATTERN='([^']+)'/)[1].replace(/\\\\/g, '\\')}));
+  const js = new RegExp(SHORT_NOTICE_PATTERN.replace(/\\m|\\M/g, '\\b'), 'i');
+  assert.ok(js.test('I am free tomorrow morning'));
+  assert.ok(js.test('Could we speak this afternoon?'));
+  assert.ok(!js.test('How about next Tuesday at 10?'));
+  // One statement on every state read; times come from when the message was sent.
+  assert.equal((src.match(/UPDATE meeting_proposals p SET status='expired'/g) || []).length, 1);
+  assert.match(src, /nm\.created_at>pm\.created_at/);
+});
