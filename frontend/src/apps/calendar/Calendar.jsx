@@ -42,7 +42,11 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
     if (openNew) onNewOpened?.();
     // Once, when the calendar first opens: the request is consumed on arrival.
   }, []);
-  const proposals = state.meetingProposals || [];
+  // Requests still waiting on him, and requests whose time went by without a reply. The
+  // second stay in view as past, the way an unanswered invite does on a phone.
+  const allProposals = state.meetingProposals || [];
+  const proposals = allProposals.filter(p => !p.lapsed);
+  const pastProposals = allProposals.filter(p => p.lapsed);
   const appointments = (state.calendarEvents || [])
     .filter(e => e.status !== 'cancelled')
     .map(e => ({ ...e, calendarType: 'appointment', start_at: e.starts_at }));
@@ -279,6 +283,33 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
                           : proposal.status === 'needs-chairman'
                             ? 'Ask Amara to follow up'
                             : 'Ask Amara to coordinate'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {pastProposals.length > 0 && (
+        <div className="content-section">
+          <h3>Past requests</h3>
+          {pastProposals.map(proposal => {
+            const firstName = proposal.contact_name.split(' ')[0];
+            return (
+              <div className="detail-section proposal-past" key={proposal.id}>
+                <div className="section-heading">
+                  <b>
+                    {proposal.contact_name} · {proposal.contact_title}
+                  </b>
+                </div>
+                <div className="proposal-message">
+                  <RichText text={proposal.proposal_text} />
+                </div>
+                <p className="muted">
+                  Sent {calendarDay(proposal.sent_at || proposal.created_at, null, { weekday: 'short', day: 'numeric', month: 'short' })}. The times{' '}
+                  {firstName} offered have passed without a reply.
+                </p>
+                <button className="link-btn" disabled={!!coordinatingId} onClick={() => coordinate(proposal)}>
+                  {coordinatingId === proposal.id ? 'Arranging…' : 'Ask Amara for new times'}
                 </button>
               </div>
             );
