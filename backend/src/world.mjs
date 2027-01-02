@@ -130,6 +130,13 @@ const evidence=(value,limit)=>{const text=JSON.stringify(value??null);return lim
 // what the free and rate-limited providers accept (Groq HTTP 413), so replies failed.
 // documents: an executive must be able to walk the Chairman through a report they wrote
 // (reports are 120-300 word memos), so their latest two are carried in full.
+/** Upcoming calls and meetings with the Chairman listed in a character's briefing. */
+const BOOKED_WITH_CHAIRMAN_LIMIT=5;
+/** The briefing line on what is really booked with the Chairman, with the rule that goes with it. */
+function bookedRule(events,timezone){
+  const list=events.map(e=>e.title+' at '+new Date(e.starts_at).toLocaleString('en-GB',{timeZone:timezone,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})).join('; ');
+  return 'Calls and meetings with the Chairman on his calendar (authoritative): '+(list||'none')+'. A call or meeting with him is booked only if it is there or among the Boardroom meetings below. If earlier messages speak of one that is not, it was never booked: say it still needs a time, and never hold him to it.';
+}
 const PROMPT_LIMITS={psychology:2500,companies:1500,tasks:800,external:1500,memories:3000,goals:1200,relationships:1500,documents:4500};
 
 // Lean text-reply briefing sizes (see lib/briefing-relevance.mjs).
@@ -166,7 +173,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
   }
   // Independent reads run in parallel; sections a lean reply does not need are not read at all.
   const peopleRole=contact.kind==='internal'&&PEOPLE_ROLES.test(contact.title||'');
-  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings,competition,people,travel]=await Promise.all([
+  const [economy,assigned,externalContext,grounding,handoffs,ownDocuments,upcomingMeetings,competition,people,travel,bookedWithChairman]=await Promise.all([
     // A short summary worked out in code, so every company and the totals always fit.
     financeRole&&needs.figures?financeBriefing(user.id,world.timezone):null,
     needs.tasks?sql("SELECT title,detail,status,outcome FROM business_tasks WHERE user_id=$1 AND assignee_id=$2 ORDER BY created_at DESC LIMIT 10",[user.id,contact.id]):[],
@@ -198,7 +205,13 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     // HR, the COO and the Chief of Staff know the staff and payroll (lib/people-briefing.mjs).
     peopleRole?peopleBriefing(user.id).catch(error=>{console.error('People briefing unavailable',error.code||error.name);return null;}):null,
     // His own people know his travel plans (lib/travel-briefing.mjs); outsiders do not.
-    contact.kind==='internal'?travelBriefing(user.id,world.timezone).catch(error=>{console.error('Travel briefing unavailable',error.code||error.name);return '';}):''
+    contact.kind==='internal'?travelBriefing(user.id,world.timezone).catch(error=>{console.error('Travel briefing unavailable',error.code||error.name);return '';}):'',
+    // Calls and meetings with this person actually on his calendar, so one that earlier
+    // messages only talked about is never treated as booked (seen live: a regulator held
+    // the Chairman to "the 5 January alignment call" that was never set up).
+    sql(`SELECT title,starts_at FROM calendar_events WHERE user_id=$1 AND attendees ? $2::text
+           AND status IN ('confirmed','tentative') AND ends_at>now() ORDER BY starts_at LIMIT $3`,
+      [user.id,contact.id,BOOKED_WITH_CHAIRMAN_LIMIT])
   ]);
   const intelligence=await characterContext(user.id,contact.id,externalContext||{});
   const memories=lean?relevantMemories(intelligence.memories,focus,meeting?MEETING_MEMORY_LIMIT:undefined):intelligence.memories;
@@ -225,6 +238,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     standingOrdersText(intelligence.standingOrders),
     people?'Staff and payroll (authoritative records, exact): '+evidence(people,PEOPLE_PROMPT_CHARS)+'.':'',
     competition?'Competitor activity (authoritative; pressure 0-100, higher means pressing harder on the group): '+evidence(competition,COMPETITION_PROMPT_CHARS)+'.':'',
+    bookedRule(bookedWithChairman,world.timezone),
     upcomingMeetings.length?'Boardroom meetings with the Chairman you are invited to (authoritative record; times are local to '+world.region+'): '+evidence(upcomingMeetings.map(m=>meetingBriefingEntry(m,world.timezone)),MEETINGS_PROMPT_CHARS)+'. '+MEETING_RECORD_RULE:'',
     intelligence.feelings?'How you currently feel about your job (0-100), and why: '+evidence(intelligence.feelings,cap('psychology'))+'. Let it colour your tone; never quote these numbers.':'',
     // Without the present moment, relative words written earlier ("tomorrow") are repeated

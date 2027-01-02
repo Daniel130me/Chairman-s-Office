@@ -149,3 +149,13 @@ test('a text reads as a phone keyboard would have left it', async () => {
   assert.equal(phoneCapitalisation('I said it. fine.'), 'I said it. fine.');
   assert.equal(phoneCapitalisation('iPhone and Wi-Fi are fine.'), 'iPhone and Wi-Fi are fine.');
 });
+
+// Seen live: a regulator held the Chairman to "the 5 January alignment call" that was never
+// booked, because her own earlier text had spoken of it.
+test('every briefing says what is really booked with the Chairman', async () => {
+  const {readFileSync} = await import('node:fs');
+  const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
+  assert.match(world, /attendees \? \$2::text\s+AND status IN \('confirmed','tentative'\) AND ends_at>now\(\)/);
+  assert.match(world, /If earlier messages speak of one that is not, it was never booked: say it still needs a time, and never hold him to it\./);
+  assert.match(world, /bookedRule\(bookedWithChairman,world\.timezone\)/);
+});
