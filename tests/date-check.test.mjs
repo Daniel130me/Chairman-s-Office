@@ -43,7 +43,7 @@ test('"schedule another time with her" is an instruction Amara acts on, live or 
   for (const no of ['How did the review go?', 'Thanks Amara', 'What time is it in Berlin?', 'Find out what time the shipment arrives']) assert.ok(!asksToSchedule(no), no);
   const world = readFileSync('backend/src/world.mjs', 'utf8');
   assert.equal((world.match(/handleChiefOfStaffCalendarRequest\(\{user,world:w,contact/g) || []).length, 2);
-  assert.equal((world.match(/withDateCheck\(note=>withRepeatCheck\(repeatNote=>withPromiseCheck\(promiseNote=>ask\(system\+note\+repeatNote\+promiseNote/g) || []).length, 2);
+  assert.equal((world.match(/withDateCheck\(note=>withRepeatCheck\(repeatNote=>withPromiseCheck\(promiseNote=>withBookingCheck\(bookingNote=>ask\(system\+note\+repeatNote\+promiseNote\+bookingNote/g) || []).length, 2);
 });
 
 test('"with her" means the one pending person the conversation was just about', async () => {

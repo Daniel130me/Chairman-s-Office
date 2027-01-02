@@ -30,6 +30,6 @@ test('a promise of later work is rewritten once; a queued action skips the check
 
 test('both reply paths check for empty promises, and only when nothing was queued', () => {
   const world = readFileSync('backend/src/world.mjs', 'utf8');
-  assert.equal((world.match(/withPromiseCheck\(promiseNote=>ask\(system\+note\+repeatNote\+promiseNote/g) || []).length, 2);
+  assert.equal((world.match(/withPromiseCheck\(promiseNote=>withBookingCheck\(bookingNote=>ask\(system\+note\+repeatNote\+promiseNote\+bookingNote/g) || []).length, 2);
   assert.ok(world.includes('const queued=Boolean(handoff||groupMeeting||proposed);') && world.includes('{enabled:!queued}'));
 });

@@ -156,6 +156,7 @@ test('every briefing says what is really booked with the Chairman', async () => 
   const {readFileSync} = await import('node:fs');
   const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
   assert.match(world, /attendees \? \$2::text\s+AND status IN \('confirmed','tentative'\) AND ends_at>now\(\)/);
+  assert.match(world, /FROM invites\s+WHERE user_id=\$1 AND contact_id=\$2::text::uuid AND status='pending' AND due_at>now\(\)/);
   assert.match(world, /If earlier messages speak of one that is not, it was never booked: say it still needs a time, and never hold him to it\./);
   assert.match(world, /bookedRule\(bookedWithChairman,world\.timezone\)/);
 });

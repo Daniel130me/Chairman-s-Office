@@ -34,8 +34,8 @@ test('memories sharing words with the message come first, then the rest in order
 
 test('texts, late replies and meetings use the lean briefing; calls keep the full one', () => {
   const world = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
-  assert.match(world, /characterPrompt\(user,c,history,w,\{focus:body\}\)/);
-  assert.match(world, /characterPrompt\(user,c,history,w,\{focus:outgoing\.body\}\)/);
+  assert.match(world, /characterPrompt\(user,c,history,w,\{focus:body,facts\}\)/);
+  assert.match(world, /characterPrompt\(user,c,history,w,\{focus:outgoing\.body,facts\}\)/);
   assert.match(world, /characterPrompt\(user,c,history\.reverse\(\),w,\{voice:true\}\)/);
   assert.match(world, /const lean=!voice&&typeof focus==='string';/);
 });

@@ -54,6 +54,7 @@ import {handleDelegatedColleagueCall} from '../../lib/character-delegation.mjs';
 import {handleChiefOfStaffCalendarRequest,recordMeetingProposalFromMessage,syncMeetingProposals,meetingProposalSnapshot} from '../../lib/calendar-actions.mjs';
 import {humanizeCharacterText,HUMAN_VOICE_RULES,affiliationRule,isClosingText} from '../../lib/human-voice.mjs';
 import {withRepeatCheck} from '../../lib/repeat-check.mjs';
+import {withBookingCheck} from '../../lib/booking-check.mjs';
 import {groundingContext} from '../../lib/desk-context.mjs';
 import {handoffContext,routeChairmanText} from '../../lib/chairman-handoffs.mjs';
 import {standingOrdersText} from '../../lib/standing-orders.mjs';
@@ -154,7 +155,7 @@ const LEAN_NEWS_LIMIT=4,LEAN_GOAL_LIMIT=2,LEAN_HISTORY_CHARS=2000,LEAN_PSYCHOLOG
 // minute and nine people speak in a row. No inbox, no news, four memories, and no copy
 // of the discussion (the meeting prompt already carries it).
 const MEETING_MEMORY_LIMIT=4,MEETING_PSYCHOLOGY_CHARS=600;
-async function characterPrompt(user,contact,history,world,{voice=false,focus=null,meeting=false}={}){
+async function characterPrompt(user,contact,history,world,{voice=false,focus=null,meeting=false,facts=null}={}){
   // A text reply (focus = the Chairman's message) gets a lean briefing: the core
   // always, other sections only when the message touches them (lib/briefing-relevance.mjs).
   // Calls and other callers keep the full briefing.
@@ -209,10 +210,17 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     // Calls and meetings with this person actually on his calendar, so one that earlier
     // messages only talked about is never treated as booked (seen live: a regulator held
     // the Chairman to "the 5 January alignment call" that was never set up).
+    // A pending call they have booked to ring him counts too: it sits on his Calendar as well.
     sql(`SELECT title,starts_at FROM calendar_events WHERE user_id=$1 AND attendees ? $2::text
-           AND status IN ('confirmed','tentative') AND ends_at>now() ORDER BY starts_at LIMIT $3`,
+           AND status IN ('confirmed','tentative') AND ends_at>now()
+         UNION ALL
+         SELECT 'Call from you' AS title,due_at AS starts_at FROM invites
+          WHERE user_id=$1 AND contact_id=$2::text::uuid AND status='pending' AND due_at>now()
+         ORDER BY starts_at LIMIT $3`,
       [user.id,contact.id,BOOKED_WITH_CHAIRMAN_LIMIT])
   ]);
+  // Handed back to the caller so the booking check needs no second query (lib/booking-check.mjs).
+  if(facts)facts.bookedWithChairman=bookedWithChairman.length>0||upcomingMeetings.length>0;
   const intelligence=await characterContext(user.id,contact.id,externalContext||{});
   const memories=lean?relevantMemories(intelligence.memories,focus,meeting?MEETING_MEMORY_LIMIT:undefined):intelligence.memories;
   const goals=lean?(intelligence.goals||[]).slice(0,LEAN_GOAL_LIMIT):intelligence.goals;
@@ -311,16 +319,18 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
     else{
       // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
       const ccNames=recipients.cc.map(id=>everyone.find(p=>p.id===id)?.name).filter(Boolean);
-      const system=(await characterPrompt(user,c,history,w,{focus:body}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.'+mailNote({role:'to',ccNames})+attachmentNote(attachedDocs):'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:'');
+      const facts={};
+      const system=(await characterPrompt(user,c,history,w,{focus:body,facts}))+(channel==='email'?' You are replying to a business email. Write it the way you normally write emails: short greeting, the point, a simple sign-off with your first name. Plain text, no formatting. Do not invent email addresses.'+mailNote({role:'to',ccNames})+attachmentNote(attachedDocs):'')+' Your own recaps of earlier calls with the Chairman (your memory, not records; may contain mistakes): '+(await sql("SELECT summary FROM calls WHERE user_id=$1 AND contact_id=$2 AND status='completed' ORDER BY ended_at DESC LIMIT 3",[user.id,c.id])).map(x=>x.summary).join(' | ').slice(0,3500)+(handoff?' '+handoff.note:'')+(groupMeeting?' '+groupMeeting.note:'');
       // No action was queued for this reply, so it may not promise later work (lib/promise-check.mjs).
       const queued=Boolean(handoff||groupMeeting||proposed);
       // Their own last text, so a reply that pastes it again is written anew (lib/repeat-check.mjs).
       const lastOwn=history.findLast(m=>m.direction==='incoming')?.body??null;
-      reply=await withDateCheck(note=>withRepeatCheck(repeatNote=>withPromiseCheck(promiseNote=>ask(system+note+repeatNote+promiseNote,
+      // A call or meeting only talked about is not treated as booked (lib/booking-check.mjs).
+      reply=await withDateCheck(note=>withRepeatCheck(repeatNote=>withPromiseCheck(promiseNote=>withBookingCheck(bookingNote=>ask(system+note+repeatNote+promiseNote+bookingNote,
         (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+body+'\nRespond as '+c.name+'.',
         // A text can take a moment to come back, like a busy person typing; a call cannot.
         {fallback:null,patient:true,purpose:'text'}
-      ),{enabled:!queued}),lastOwn),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
+      ),{enabled:!facts.bookedWithChairman}),{enabled:!queued}),lastOwn),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
       // A promise that survived the rewrite is held to: it becomes real, tracked work (lib/promise-followthrough.mjs).
       if(reply&&!queued)await followThroughOnPromise({user,world:w,contact:c,body,reply,outgoingId}).catch(error=>console.warn('[Reply] promise handoff not created',error.name||'Error'));
     }
@@ -388,13 +398,14 @@ export async function answerLateMessage(userId,outgoing){
   let reply=calendarAction?.reply||null;
   if(!reply){
     // Built once: a wrong date is rewritten with the problem named, or the reply withheld (lib/date-check.mjs).
-    const system=(await characterPrompt(user,c,history,w,{focus:outgoing.body}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.'+mailNote(mail.note)+attachmentNote(mail.attachments):'')+(mail.role==='cc'?'':' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine.')+' Never mention technical problems.';
+    const facts={};
+    const system=(await characterPrompt(user,c,history,w,{focus:outgoing.body,facts}))+(channel==='email'?' You are replying to a business email. Short greeting, the point, a simple sign-off with your first name. Plain text.'+mailNote(mail.note)+attachmentNote(mail.attachments):'')+(mail.role==='cc'?'':' He sent this a while ago and you have not answered yet. Reply now, as you naturally would after being busy; a brief word about the delay is fine.')+' Never mention technical problems.';
     const lastOwn=history.findLast(m=>m.direction==='incoming')?.body??null;
-    reply=await withDateCheck(note=>withRepeatCheck(repeatNote=>withPromiseCheck(promiseNote=>ask(system+note+repeatNote+promiseNote,
+    reply=await withDateCheck(note=>withRepeatCheck(repeatNote=>withPromiseCheck(promiseNote=>withBookingCheck(bookingNote=>ask(system+note+repeatNote+promiseNote+bookingNote,
       (channel==='email'?'The Chairman sent this email: ':'The Chairman says: ')+outgoing.body+'\nRespond as '+c.name+'.',
       // Still the Chairman's own text or email, answered late: same providers as a live reply.
       {fallback:null,purpose:'text'}
-    )),lastOwn),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
+    ),{enabled:!facts.bookedWithChairman})),lastOwn),{now:presentMoment(w),isHoliday:day=>isPublicHoliday(countryOf(w.region),day)});
   }
   if(!reply)return false;
   await deliverCharacterReply({user,w,c,channel,body:outgoing.body,reply,outgoingId:outgoing.id,mailSubject:channel==='email'?normalizeMailSubject(outgoing.subject):null,replyCc:mail.replyCc});
