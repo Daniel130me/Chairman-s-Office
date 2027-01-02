@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import RichText from '../../RichText.jsx';
-import { meetingProposalChoices } from '../../calendar-proposals.mjs';
-import { ChevronRight, Plus } from 'lucide-react';
+import { meetingProposalChoices, requestedDays } from '../../calendar-proposals.mjs';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { calendarTime, calendarDay, dayKey } from './calendar-time.js';
 import { AppHeader } from '../../ui/AppHeader.jsx';
 import { upcomingCalls } from '../../shell/home-data.js';
@@ -11,8 +11,14 @@ import { NewMeeting } from './NewMeeting.jsx';
 const DEFAULT_MEETING_MINUTES = 60;
 /** A meeting still marked in progress this long after its start has been left open, not held. */
 const IN_PROGRESS_GRACE_HOURS = 6;
-/** Days shown in the week strip, starting today. */
+/** Days shown in the week strip, starting today on the first page. */
 const STRIP_DAYS = 7;
+/**
+ * How far back and ahead the week strip pages, in weeks. Two weeks back covers the
+ * requests that still show as past (LAPSED_REQUEST_VISIBLE_DAYS on the server).
+ */
+const EARLIEST_WEEK = -2;
+const LATEST_WEEK = 8;
 
 // Board meeting statuses are stored as codes; the diary shows them as plain words.
 const BOARD_STATUS_LABELS = Object.freeze({
@@ -35,6 +41,7 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
   // (say from a meeting opened here) shows the calendar, not the form again.
   const [creating, setCreating] = useState(openNew),
     [selectedDay, setSelectedDay] = useState(() => dayKey(new Date())),
+    [weekOffset, setWeekOffset] = useState(0),
     [proposalError, setProposalError] = useState(''),
     [selectingId, setSelectingId] = useState(''),
     [coordinatingId, setCoordinatingId] = useState('');
@@ -75,22 +82,39 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
     (a, b) => new Date(a.start_at) - new Date(b.start_at)
   );
   const entries = allEntries.filter(stillAhead);
-  // The week strip, today first; a dot marks each day that has something booked.
+  // The week strip, today first on the first page; it pages back and forth a week at a
+  // time, as a phone calendar does. A dot marks each day that has something on it.
+  const todayKey = dayKey(new Date());
   const strip = Array.from({ length: STRIP_DAYS }, (_, i) => {
     const d = new Date();
-    d.setDate(d.getDate() + i);
+    d.setDate(d.getDate() + weekOffset * STRIP_DAYS + i);
     return { key: dayKey(d), date: d };
   });
+  function showWeek(offset) {
+    const next = Math.min(LATEST_WEEK, Math.max(EARLIEST_WEEK, offset));
+    setWeekOffset(next);
+    const first = new Date();
+    first.setDate(first.getDate() + next * STRIP_DAYS);
+    setSelectedDay(next === 0 ? todayKey : dayKey(first));
+  }
+  // A request whose time went by unanswered sits, greyed, on the days it asked about.
+  const pastRequestsByDay = new Map();
+  for (const proposal of pastProposals)
+    for (const key of requestedDays(proposal.proposal_text, proposal.sent_at || proposal.created_at))
+      pastRequestsByDay.set(key, [...(pastRequestsByDay.get(key) || []), proposal]);
   // The chosen day lists everything on it, as a phone calendar does: what already happened
   // today stays in its place, shown as past, instead of leaving "Nothing booked".
   const onSelectedDay = allEntries.filter(e => dayKey(e.start_at) === selectedDay);
-  const bookedDays = new Set([...entries, ...onSelectedDay].map(e => dayKey(e.start_at)));
+  const requestsOnSelectedDay = pastRequestsByDay.get(selectedDay) || [];
+  const bookedDays = new Set([...allEntries.map(e => dayKey(e.start_at)), ...pastRequestsByDay.keys()]);
   const later = entries.filter(e => dayKey(e.start_at) > selectedDay);
   const selectedDate = strip.find(d => d.key === selectedDay)?.date || new Date();
   const selectedLabel =
-    selectedDay === strip[0].key
+    selectedDay === todayKey
       ? 'Today'
       : selectedDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  // Tapping a past request on its day opens its card under Past requests.
+  const openPastRequest = id => document.getElementById('past-request-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const renderEntry = entry => {
     const zone = entry.calendarType === 'appointment' ? entry.timezone : null;
     const past = !stillAhead(entry);
@@ -163,15 +187,23 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
         }
       />
       <div className="month-card">
-        <p>{selectedDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
+        <div className="month-row">
+          <button type="button" className="icon-circle" aria-label="Previous week" disabled={weekOffset <= EARLIEST_WEEK} onClick={() => showWeek(weekOffset - 1)}>
+            <ChevronLeft />
+          </button>
+          <p>{selectedDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
+          <button type="button" className="icon-circle" aria-label="Next week" disabled={weekOffset >= LATEST_WEEK} onClick={() => showWeek(weekOffset + 1)}>
+            <ChevronRight />
+          </button>
+        </div>
         <div className="week-strip" role="radiogroup" aria-label="Day">
-          {strip.map(({ key, date }, i) => (
+          {strip.map(({ key, date }) => (
             <button
               type="button"
               role="radio"
               aria-checked={key === selectedDay}
               aria-label={date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + (bookedDays.has(key) ? ', has meetings' : '')}
-              className={(key === selectedDay ? 'selected' : '') + (i === 0 ? ' today' : '')}
+              className={(key === selectedDay ? 'selected' : '') + (key === todayKey ? ' today' : '')}
               key={key}
               onClick={() => setSelectedDay(key)}
             >
@@ -184,7 +216,23 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
       </div>
       <div className="content-section">
         <h3>{selectedLabel}</h3>
-        {onSelectedDay.length ? onSelectedDay.map(renderEntry) : <p className="muted day-empty">Nothing booked.</p>}
+        {onSelectedDay.map(renderEntry)}
+        {requestsOnSelectedDay.map(proposal => (
+          <div key={'past-request:' + proposal.id} className="agenda-past">
+            <button className="agenda-row" onClick={() => openPastRequest(proposal.id)}>
+              <div className="agenda-date">
+                <b>{calendarDay(selectedDate, null, { day: 'numeric' })}</b>
+                <small>{calendarDay(selectedDate, null, { month: 'short' })}</small>
+              </div>
+              <div>
+                <b>Meeting request · {proposal.contact_name}</b>
+                <small>Not answered</small>
+              </div>
+              <ChevronRight size={19} />
+            </button>
+          </div>
+        ))}
+        {!onSelectedDay.length && !requestsOnSelectedDay.length && <p className="muted day-empty">Nothing booked.</p>}
       </div>
       {later.length > 0 && (
         <div className="content-section">
@@ -295,7 +343,7 @@ export function Calendar({ state, openNew = false, onNewOpened, onBack, onCreate
           {pastProposals.map(proposal => {
             const firstName = proposal.contact_name.split(' ')[0];
             return (
-              <div className="detail-section proposal-past" key={proposal.id}>
+              <div className="detail-section proposal-past" key={proposal.id} id={'past-request-' + proposal.id}>
                 <div className="section-heading">
                   <b>
                     {proposal.contact_name} · {proposal.contact_title}

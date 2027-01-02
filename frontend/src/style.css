@@ -379,6 +379,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    ========================================================================= */
 .month-card{margin:0 var(--app-gutter) var(--space-3);padding:var(--space-4) var(--space-3);border-radius:var(--radius-card);background:var(--app-card);box-shadow:var(--app-shadow)}
 .month-card>p{margin:0 var(--space-1) var(--space-3);font-size:var(--text-md);font-weight:var(--weight-semibold)}
+/* Month name between the previous-week and next-week buttons. */
+.month-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin:0 0 var(--space-2)}
+.month-row p{margin:0;font-size:var(--text-md);font-weight:var(--weight-semibold)}
+.month-row .icon-circle:disabled{opacity:.35}
 .week-strip{display:flex;justify-content:space-between;gap:2px}
 /* Each day is a button: the chosen one filled, today in the accent colour, a dot when booked. */
 .week-strip button{flex:1;min-width:0;min-height:var(--touch-target);display:flex;flex-direction:column;align-items:center;gap:4px;padding:var(--space-2) 0 6px;border-radius:var(--radius-pill);background:transparent;color:var(--app-ink)}
