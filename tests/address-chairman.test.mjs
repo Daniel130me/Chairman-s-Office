@@ -105,3 +105,10 @@ test('a rival is told he competes with the group and never advises the Chairman'
   assert.match(rule, /never advise him on how to beat you/);
   assert.doesNotMatch(affiliationRule({kind: 'friend', company: 'Moretti Ventures'}, 'Node 71 Group'), /compete/);
 });
+
+// Seen live after the fix: asked who briefed her, Elena invented "your security and
+// operations team" to stay consistent with an earlier insider claim.
+test('an outsider corrects an earlier insider claim instead of inventing a source', async () => {
+  const {affiliationRule} = await import('../lib/human-voice.mjs');
+  assert.match(affiliationRule({kind: 'friend', company: 'Moretti Ventures'}, 'Node 71 Group'), /say plainly now that you had not, rather than inventing who briefed you/);
+});
