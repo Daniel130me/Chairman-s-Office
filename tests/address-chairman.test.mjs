@@ -112,3 +112,27 @@ test('an outsider corrects an earlier insider claim instead of inventing a sourc
   const {affiliationRule} = await import('../lib/human-voice.mjs');
   assert.match(affiliationRule({kind: 'friend', company: 'Moretti Ventures'}, 'Node 71 Group'), /say plainly now that you had not, rather than inventing who briefed you/);
 });
+
+// Seen live: Aisha answered the Chairman's "Okay" with "Okay." A real person lets it rest.
+test('a bare closing text after a plain update is left unanswered', async () => {
+  const {isClosingText} = await import('../lib/human-voice.mjs');
+  const update = 'I will reach out to her shortly and update you once it’s done.';
+  assert.equal(isClosingText('Okay', update), true);
+  assert.equal(isClosingText('Thanks!', update), true);
+  assert.equal(isClosingText('ok, thanks 👍', update), true);
+  // An answer or a go-ahead is not a closing.
+  assert.equal(isClosingText('Okay', 'Shall I send the deck over?'), false);
+  assert.equal(isClosingText('ok', 'I can book 10am with Farah if you like.'), false);
+  assert.equal(isClosingText('Okay', 'Let me know which slot works.'), false);
+  // More than a closing, or nothing to close.
+  assert.equal(isClosingText('Okay, and what about the payroll?', update), false);
+  assert.equal(isClosingText('Okay', null), false);
+  assert.equal(isClosingText('', update), false);
+});
+
+test('the text route reads a closing without asking anyone to reply', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../backend/src/world.mjs', import.meta.url), 'utf8');
+  assert.match(source, /channel==='chat'&&!sourceCallId&&isClosingText\(/);
+  assert.match(source, /SET reply_expected=false WHERE id=\$1 AND user_id=\$2/);
+});

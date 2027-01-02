@@ -52,7 +52,7 @@ import {INFLUENCE_RULES} from '../../lib/character-psychology-rules.mjs';
 import {normaliseContactExpertise} from '../../lib/contact-expertise.mjs';
 import {handleDelegatedColleagueCall} from '../../lib/character-delegation.mjs';
 import {handleChiefOfStaffCalendarRequest,recordMeetingProposalFromMessage,syncMeetingProposals,meetingProposalSnapshot} from '../../lib/calendar-actions.mjs';
-import {humanizeCharacterText,HUMAN_VOICE_RULES,affiliationRule} from '../../lib/human-voice.mjs';
+import {humanizeCharacterText,HUMAN_VOICE_RULES,affiliationRule,isClosingText} from '../../lib/human-voice.mjs';
 import {groundingContext} from '../../lib/desk-context.mjs';
 import {handoffContext,routeChairmanText} from '../../lib/chairman-handoffs.mjs';
 import {standingOrdersText} from '../../lib/standing-orders.mjs';
@@ -267,6 +267,12 @@ export async function message(user,contactId,body,channel='chat',sourceCallId=nu
   if(recipients.cc.length||recipients.bcc.length)await deliverMailCopies({user,w,to:c,outgoingId,body,mailSubject,recipients,everyone,attachmentIds});
   if(sourceCallId&&c.availability&&c.availability!=='available')return {reply:null,delivery:'saved-no-reply'};
   const history=(await sql('SELECT direction,body FROM messages WHERE user_id=$1 AND contact_id=$2 ORDER BY created_at DESC LIMIT 12',[user.id,c.id])).reverse();
+  // A bare "thanks" or "ok" that closes the exchange is read, not answered, as people do.
+  // It is marked so the late-reply stage leaves it alone too.
+  if(channel==='chat'&&!sourceCallId&&isClosingText(body,history.findLast(m=>m.direction==='incoming')?.body??null)){
+    await sql('UPDATE messages SET reply_expected=false WHERE id=$1 AND user_id=$2',[outgoingId,user.id]);
+    return {reply:null,delivery:'read'};
+  }
   // A meeting of several people becomes a Boardroom meeting before the one-to-one calendar flow sees it.
   const groupMeeting=channel==='chat'?await routeGroupMeeting({user,world:w,contact:c,body,createMeeting}).catch(error=>{console.error('[Meetings] group meeting failed',error.name||'Error');return null;}):null;
   const calendarAction=channel==='chat'&&!groupMeeting?await handleChiefOfStaffCalendarRequest({user,world:w,contact:c,history,body,outgoingId}).catch(error=>{console.error('[Calendar] coordination request failed',error.name||'Error');return {reply:'I couldn’t get that call set up, so nothing is booked yet. Can you ask me again?'};}):null;
