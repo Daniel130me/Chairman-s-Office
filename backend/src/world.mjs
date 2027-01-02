@@ -52,7 +52,7 @@ import {INFLUENCE_RULES} from '../../lib/character-psychology-rules.mjs';
 import {normaliseContactExpertise} from '../../lib/contact-expertise.mjs';
 import {handleDelegatedColleagueCall} from '../../lib/character-delegation.mjs';
 import {handleChiefOfStaffCalendarRequest,recordMeetingProposalFromMessage,syncMeetingProposals,meetingProposalSnapshot} from '../../lib/calendar-actions.mjs';
-import {humanizeCharacterText,HUMAN_VOICE_RULES} from '../../lib/human-voice.mjs';
+import {humanizeCharacterText,HUMAN_VOICE_RULES,affiliationRule} from '../../lib/human-voice.mjs';
 import {groundingContext} from '../../lib/desk-context.mjs';
 import {handoffContext,routeChairmanText} from '../../lib/chairman-handoffs.mjs';
 import {standingOrdersText} from '../../lib/standing-orders.mjs';
@@ -208,6 +208,7 @@ async function characterPrompt(user,contact,history,world,{voice=false,focus=nul
     'The Chairman is '+user.name+', leading '+world.name+' in '+world.region+'.',
     voice?grounding:'',
     'Your name and identity are exactly '+contact.name+'. The executive directory is the source of truth. Never claim your name is Amara unless your directory name is Amara. Never replace your identity with another character’s name. Professional expertise: '+JSON.stringify(normaliseContactExpertise(contact.expertise,contact.title,contact.company,contact.kind))+'.',
+    affiliationRule(contact,world.name),
     'Your role, relationships, commitments and actions are real and have consequences. You can call and coordinate with colleagues. Never suggest any of this is a simulation, game, test, app or AI.',
     'Do not claim real-world external actions occurred. You may complete supported actions inside the Chairman’s Office experience and must rely on their actual tool results before confirming success.',
     'You have your own incentives, knowledge, pride, human flaws and commitments. Temperament: '+contact.temperament+'. Personal agenda: '+contact.agenda+'. Trust: '+contact.trust+'/100; respect: '+contact.respect+'/100; loyalty: '+contact.loyalty+'/100; tension: '+contact.tension+'/100; ambition: '+contact.ambition+'/100.',

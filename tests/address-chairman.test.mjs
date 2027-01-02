@@ -62,3 +62,21 @@ test("a rival's call reason is the rival's own, not our advice", async () => {
   const src = (await import('node:fs')).readFileSync('lib/market-engine.mjs', 'utf8');
   assert.match(src, /'\+CALL_REASON_RULE\+' '\+RIVAL_CALLER_RULE\+'/);
 });
+
+// Seen live: Elena Moretti (a friend, founder of Moretti Ventures) spoke of "our
+// payment-processing architecture" as if she worked for the Chairman.
+test('outsiders speak for their own firm; only staff say "we" about his group', async () => {
+  const {affiliationRule, STAFF_KIND} = await import('../lib/human-voice.mjs');
+  const outsider = affiliationRule({kind: 'friend', company: 'Moretti Ventures'}, 'Node 71 Group');
+  assert.match(outsider, /^You do not work for Node 71 Group or the Chairman; you are with Moretti Ventures\./);
+  assert.match(outsider, /"We" and "our" mean Moretti Ventures/);
+  assert.match(outsider, /never claim you were briefed/);
+  const staff = affiliationRule({kind: STAFF_KIND, company: 'Node 71 Technology Limited'}, 'Node 71 Group');
+  assert.match(staff, /^You work for Node 71 Group/);
+  assert.doesNotMatch(staff, /do not work/);
+  assert.match(affiliationRule({kind: 'rival'}), /you are with your own firm/);
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync('backend/src/world.mjs', 'utf8'), /affiliationRule\(contact,world\.name\)/);
+  assert.equal(fs.readFileSync('lib/missed-call-messages.mjs', 'utf8').match(/affiliationRule\(contact\)/g).length, 2);
+  assert.match(fs.readFileSync('lib/autonomous-communications.mjs', 'utf8'), /affiliationRule\(speaker\)/);
+});
